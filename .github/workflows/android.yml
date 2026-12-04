@@ -20,10 +20,17 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android SDK packages
+      - name: Install Android SDK packages required by Godot 4.3
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "ndk;23.2.8568313" \
+            "cmake;3.10.2.4988404"
       - name: Set up Godot and export templates
         uses: chickensoft-games/setup-godot@v1
         with:
@@ -45,6 +52,7 @@ jobs:
           mkdir -p build
           godot --headless --verbose --path . --editor --quit
           godot --headless --verbose --path . --export-debug "Android" build/niq-battle.apk
+          test -s build/niq-battle.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
