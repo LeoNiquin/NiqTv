@@ -27,6 +27,8 @@ var shot_audio: AudioStreamPlayer
 var hit_audio: AudioStreamPlayer
 
 func _ready() -> void:
+	# Immersive fullscreen on Android; keeps the arena edge-to-edge.
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	offline_mode = multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	_build_world()
 	shot_audio = AudioStreamPlayer.new()
@@ -79,7 +81,20 @@ func _build_world() -> void:
 	environment.sky = Sky.new()
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.55, 0.62, 0.75)
-	environment.ambient_light_energy = 0.8
+	environment.ambient_light_energy = 0.85
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.15
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.48, 0.57, 0.63)
+	environment.fog_density = 0.0018
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.055, 0.13, 0.24)
+	sky_material.sky_horizon_color = Color(0.72, 0.68, 0.52)
+	sky_material.ground_bottom_color = Color(0.11, 0.13, 0.12)
+	sky_material.ground_horizon_color = Color(0.42, 0.43, 0.36)
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.12
+	environment.sky.sky_material = sky_material
 	env.environment = environment
 	add_child(env)
 
@@ -88,7 +103,12 @@ func _build_world() -> void:
 	sun.light_energy = 1.4
 	add_child(sun)
 
-	_box(Vector3(0, -0.5, 0), Vector3(90, 1, 90), Color(0.16, 0.22, 0.19), true)
+	_box(Vector3(0, -0.5, 0), Vector3(110, 1, 110), Color(0.20, 0.25, 0.20), true)
+	# Main asphalt lanes and painted road markings.
+	_box(Vector3(0, 0.012, 0), Vector3(8.0, 0.025, 110), Color(0.105, 0.12, 0.13), false)
+	_box(Vector3(0, 0.03, 0), Vector3(0.12, 0.02, 110), Color(0.88, 0.76, 0.36), false)
+	_box(Vector3(-4.15, 0.025, 0), Vector3(0.16, 0.02, 110), Color(0.78, 0.78, 0.70), false)
+	_box(Vector3(4.15, 0.025, 0), Vector3(0.16, 0.02, 110), Color(0.78, 0.78, 0.70), false)
 	for i in range(22):
 		var x := randf_range(-34, 34)
 		var z := randf_range(-34, 34)
@@ -100,6 +120,48 @@ func _build_world() -> void:
 		var x := randf_range(-38, 38)
 		var z := randf_range(-38, 38)
 		_box(Vector3(x, 1.1, z), Vector3(1.0, 2.2, 1.0), Color(0.32, 0.25, 0.16), true)
+	for i in range(18):
+		var x := randf_range(-48, 48)
+		var z := randf_range(-48, 48)
+		if absf(x) < 8.0:
+			continue
+		_add_tree(Vector3(x, 0, z))
+	for i in range(10):
+		var x := randf_range(-32, 32)
+		var z := randf_range(-32, 32)
+		if Vector2(x, z).length() > 12.0:
+			_add_crate(Vector3(x, 0, z))
+	_add_container(Vector3(-15, 0, -13), Color(0.56, 0.20, 0.13))
+	_add_container(Vector3(17, 0, 14), Color(0.12, 0.30, 0.40))
+
+func _add_tree(pos: Vector3) -> void:
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.18
+	trunk.bottom_radius = 0.28
+	trunk.height = 2.0
+	_add_part_at(self, trunk, pos + Vector3(0, 1.0, 0), Vector3.ONE, Color(0.24, 0.15, 0.09))
+	var crown := SphereMesh.new()
+	_add_part_at(self, crown, pos + Vector3(0, 2.25, 0), Vector3(1.55, 1.7, 1.55), Color(0.12, 0.25, 0.16))
+
+func _add_crate(pos: Vector3) -> void:
+	_box(pos + Vector3(0, 0.65, 0), Vector3(1.3, 1.3, 1.3), Color(0.38, 0.29, 0.17), true)
+	_box(pos + Vector3(0, 0.67, -0.67), Vector3(0.12, 1.15, 0.035), Color(0.20, 0.16, 0.11), false)
+
+func _add_container(pos: Vector3, color: Color) -> void:
+	_box(pos + Vector3(0, 1.35, 0), Vector3(7.0, 2.7, 2.8), color, true)
+	for x in range(-3, 4):
+		_box(pos + Vector3(float(x), 1.35, -1.43), Vector3(0.07, 2.5, 0.06), color.darkened(0.3), false)
+
+func _add_part_at(parent: Node3D, mesh_resource: PrimitiveMesh, pos: Vector3, part_scale: Vector3, color: Color) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.88
+	var part := MeshInstance3D.new()
+	part.mesh = mesh_resource
+	part.position = pos
+	part.scale = part_scale
+	part.material_override = material
+	parent.add_child(part)
 
 func _box(pos: Vector3, size: Vector3, color: Color, collision: bool) -> void:
 	var body := StaticBody3D.new() if collision else Node3D.new()
@@ -154,8 +216,10 @@ func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
 	if peer_id == multiplayer.get_unique_id():
 		player = avatar
 		camera = Camera3D.new()
-		camera.position = Vector3(0, 5.5, 9.0)
-		camera.rotation_degrees = Vector3(-22, 0, 0)
+		camera.position = Vector3(0, 5.1, 8.5)
+		camera.rotation_degrees = Vector3(-24, 0, 0)
+		camera.fov = 76.0
+		camera.far = 180.0
 		camera.current = true
 		player.add_child(camera)
 
@@ -189,35 +253,73 @@ func _build_bots() -> void:
 func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enemy: bool) -> void:
 	var uniform := StandardMaterial3D.new()
 	uniform.albedo_color = uniform_color
-	uniform.roughness = 0.82
+	uniform.roughness = 0.78
 	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.075, 0.09, 0.12)
+	dark.albedo_color = Color(0.045, 0.055, 0.07)
+	dark.roughness = 0.62
+	var armor := StandardMaterial3D.new()
+	armor.albedo_color = uniform_color.darkened(0.28)
+	armor.metallic = 0.28
+	armor.roughness = 0.48
 	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.72, 0.52, 0.38)
-	var visor := StandardMaterial3D.new()
-	visor.albedo_color = Color(0.025, 0.12, 0.16)
-	visor.metallic = 0.55
-	visor.roughness = 0.22
+	skin.albedo_color = Color(0.68, 0.47, 0.34)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.025, 0.18, 0.23)
+	glass.metallic = 0.72
+	glass.roughness = 0.16
+	var accent := StandardMaterial3D.new()
+	accent.albedo_color = Color(1.0, 0.72, 0.12) if not enemy else Color(1.0, 0.22, 0.12)
+	accent.emission_enabled = true
+	accent.emission = accent.albedo_color * 0.45
 
-	_add_part(actor, BoxMesh.new(), Vector3(0, 0.18, 0), Vector3(0.78, 0.78, 0.42), uniform)
-	_add_part(actor, SphereMesh.new(), Vector3(0, 0.82, 0), Vector3(0.42, 0.46, 0.42), skin)
-	_add_part(actor, SphereMesh.new(), Vector3(0, 0.88, -0.19), Vector3(0.34, 0.19, 0.12), visor)
-	_add_part(actor, BoxMesh.new(), Vector3(-0.49, 0.18, 0), Vector3(0.22, 0.68, 0.25), uniform)
-	_add_part(actor, BoxMesh.new(), Vector3(0.49, 0.18, 0), Vector3(0.22, 0.68, 0.25), uniform)
-	_add_part(actor, BoxMesh.new(), Vector3(-0.22, -0.55, 0), Vector3(0.27, 0.72, 0.31), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.55, 0), Vector3(0.27, 0.72, 0.31), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(-0.22, -0.94, -0.08), Vector3(0.34, 0.18, 0.48), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.94, -0.08), Vector3(0.34, 0.18, 0.48), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0, 0.28, -0.24), Vector3(0.24, 0.12, 0.05), visor)
-	_add_part(actor, BoxMesh.new(), Vector3(0, -0.02, -0.25), Vector3(0.42, 0.13, 0.05), dark)
-	# Rifle silhouette held in front of the torso.
-	_add_part(actor, BoxMesh.new(), Vector3(0.28, -0.02, -0.43), Vector3(0.12, 0.13, 0.78), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0.28, -0.08, -0.23), Vector3(0.16, 0.25, 0.18), dark)
+	# Backpack, armored torso and layered shoulder protection.
+	_add_part(actor, BoxMesh.new(), Vector3(0, 0.22, 0.27), Vector3(0.52, 0.66, 0.28), dark)
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.34
+	torso.height = 0.92
+	_add_part(actor, torso, Vector3(0, 0.20, 0), Vector3(1.0, 1.0, 0.82), uniform)
+	_add_part(actor, BoxMesh.new(), Vector3(0, 0.24, -0.30), Vector3(0.46, 0.48, 0.10), armor)
+	_add_part(actor, BoxMesh.new(), Vector3(0, -0.10, -0.29), Vector3(0.52, 0.13, 0.09), dark)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.43, 0.42, 0), Vector3(0.38, 0.27, 0.38), armor)
+	_add_part(actor, SphereMesh.new(), Vector3(0.43, 0.42, 0), Vector3(0.38, 0.27, 0.38), armor)
+
+	# Head, combat helmet, front visor and chin guard.
+	_add_part(actor, SphereMesh.new(), Vector3(0, 0.88, 0), Vector3(0.38, 0.43, 0.36), skin)
+	var helmet := SphereMesh.new()
+	_add_part(actor, helmet, Vector3(0, 1.04, 0.015), Vector3(0.43, 0.30, 0.41), dark)
+	_add_part(actor, CylinderMesh.new(), Vector3(0, 0.96, -0.02), Vector3(1.08, 0.12, 1.0), armor)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 0.91, -0.285), Vector3(0.34, 0.15, 0.09), glass)
+	_add_part(actor, BoxMesh.new(), Vector3(0, 0.77, -0.25), Vector3(0.25, 0.08, 0.08), dark)
+
+	# Articulated-looking arms, gloves and knee-protected legs.
+	var limb := CapsuleMesh.new()
+	limb.radius = 0.13
+	limb.height = 0.72
+	_add_part(actor, limb, Vector3(-0.49, 0.04, -0.015), Vector3(1.0, 1.0, 1.0), uniform)
+	_add_part(actor, limb, Vector3(0.49, 0.04, -0.015), Vector3(1.0, 1.0, 1.0), uniform)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.51, -0.30, -0.06), Vector3(0.17, 0.16, 0.17), dark)
+	_add_part(actor, SphereMesh.new(), Vector3(0.51, -0.30, -0.06), Vector3(0.17, 0.16, 0.17), dark)
+	var leg := CapsuleMesh.new()
+	leg.radius = 0.16
+	leg.height = 0.78
+	_add_part(actor, leg, Vector3(-0.22, -0.54, 0), Vector3(1.0, 1.0, 0.95), dark)
+	_add_part(actor, leg, Vector3(0.22, -0.54, 0), Vector3(1.0, 1.0, 0.95), dark)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.22, -0.58, -0.15), Vector3(0.20, 0.16, 0.12), armor)
+	_add_part(actor, SphereMesh.new(), Vector3(0.22, -0.58, -0.15), Vector3(0.20, 0.16, 0.12), armor)
+	_add_part(actor, BoxMesh.new(), Vector3(-0.22, -0.94, -0.10), Vector3(0.34, 0.18, 0.48), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.94, -0.10), Vector3(0.34, 0.18, 0.48), dark)
+
+	# Visible rifle silhouette with stock, barrel and magazine.
+	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.02, -0.43), Vector3(0.13, 0.14, 0.78), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.08, -0.22), Vector3(0.17, 0.25, 0.18), armor)
+	_add_part(actor, CylinderMesh.new(), Vector3(0.27, 0.0, -0.88), Vector3(0.055, 0.44, 0.055), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.20, -0.38), Vector3(0.11, 0.26, 0.13), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0, 0.48, -0.355), Vector3(0.11, 0.07, 0.035), accent)
 
 	var label := Label3D.new()
 	label.text = tag_text
-	label.position = Vector3(0, 1.35, 0)
-	label.font_size = 32
+	label.position = Vector3(0, 1.55, 0)
+	label.font_size = 30
 	label.pixel_size = 0.006
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(1.0, 0.36, 0.25) if enemy else Color(1.0, 0.85, 0.35)
