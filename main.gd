@@ -9,6 +9,7 @@ var camera: Camera3D
 var network_players: Dictionary = {}
 var net_send_accumulator := 0.0
 const NET_SEND_INTERVAL := 0.05
+var offline_mode := false
 var health := 100
 var ammo := 30
 var eliminations := 0
@@ -21,22 +22,24 @@ var ammo_label: Label
 var status_label: Label
 
 func _ready() -> void:
+	offline_mode = multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	_build_world()
-	_build_player()
-	if multiplayer.is_server():
+	if offline_mode:
 		_build_bots()
-	_build_hud()
-	if not multiplayer.peer_connected.is_connected(_on_network_peer_connected):
-		multiplayer.peer_connected.connect(_on_network_peer_connected)
-	if not multiplayer.peer_disconnected.is_connected(_on_network_peer_disconnected):
-		multiplayer.peer_disconnected.connect(_on_network_peer_disconnected)
-	if multiplayer.is_server():
+		_spawn_network_player(multiplayer.get_unique_id(), Vector3(0, 1, 0))
+	elif multiplayer.is_server():
+		_build_bots()
 		_spawn_network_player.rpc(multiplayer.get_unique_id(), Vector3(0, 1, 0))
 		for peer_id in multiplayer.get_peers():
 			_spawn_network_player.rpc(peer_id, _spawn_position_for(peer_id))
 	else:
 		_request_player_list.rpc_id(1)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_build_hud()
+	if not offline_mode:
+		if not multiplayer.peer_connected.is_connected(_on_network_peer_connected):
+			multiplayer.peer_connected.connect(_on_network_peer_connected)
+		if not multiplayer.peer_disconnected.is_connected(_on_network_peer_disconnected):
+			multiplayer.peer_disconnected.connect(_on_network_peer_disconnected)
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -86,10 +89,6 @@ func _box(pos: Vector3, size: Vector3, color: Color, collision: bool) -> void:
 		shape.shape = box_shape
 		body.add_child(shape)
 	add_child(body)
-
-func _build_player() -> void:
-	# Los avatares reales se crean al establecerse la sesión multijugador.
-	pass
 
 func _spawn_position_for(peer_id: int) -> Vector3:
 	var angle := float(peer_id) * 2.399
@@ -178,42 +177,54 @@ func _build_hud() -> void:
 	layer.add_child(root)
 
 	var title := Label.new()
-	title.text = "NIQ  BATTLE   •   SUPERVIVENCIA"
-	title.position = Vector2(28, 18)
-	title.add_theme_font_size_override("font_size", 25)
+	title.text = "NIQ BATTLE · SUPERVIVENCIA"
+	title.position = Vector2(18, 18)
+	title.add_theme_font_size_override("font_size", 23)
 	title.add_theme_color_override("font_color", Color(1, 0.78, 0.16))
 	root.add_child(title)
 
 	hud = Label.new()
-	hud.position = Vector2(30, 62)
-	hud.add_theme_font_size_override("font_size", 20)
+	hud.position = Vector2(20, 58)
+	hud.add_theme_font_size_override("font_size", 17)
 	root.add_child(hud)
 
 	health_bar = ProgressBar.new()
-	health_bar.position = Vector2(30, 98)
-	health_bar.size = Vector2(230, 18)
+	health_bar.position = Vector2(20, 104)
+	health_bar.size = Vector2(190, 16)
 	health_bar.max_value = 100
 	health_bar.value = health
 	root.add_child(health_bar)
 
 	ammo_label = Label.new()
-	ammo_label.position = Vector2(-210, 28)
 	ammo_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	ammo_label.add_theme_font_size_override("font_size", 24)
+	ammo_label.position = Vector2(-170, 24)
+	ammo_label.add_theme_font_size_override("font_size", 20)
 	ammo_label.add_theme_color_override("font_color", Color(1, 0.82, 0.28))
 	root.add_child(ammo_label)
 
 	status_label = Label.new()
-	status_label.position = Vector2(0, 30)
 	status_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	status_label.add_theme_font_size_override("font_size", 22)
+	status_label.position = Vector2(-150, 34)
+	status_label.size = Vector2(300, 50)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.add_theme_font_size_override("font_size", 18)
 	root.add_child(status_label)
 
-	_add_touch_button(root, "▲", Vector2(105, -170), Vector2(58, 58), "forward")
-	_add_touch_button(root, "▼", Vector2(105, -48), Vector2(58, 58), "back")
-	_add_touch_button(root, "◀", Vector2(42, -109), Vector2(58, 58), "left")
-	_add_touch_button(root, "▶", Vector2(168, -109), Vector2(58, 58), "right")
-	_add_touch_button(root, "FIRE", Vector2(-165, -125), Vector2(120, 90), "fire")
+	_add_touch_button(root, "▲", Vector2(112, -190), Vector2(58, 58), "forward")
+	_add_touch_button(root, "▼", Vector2(112, -66), Vector2(58, 58), "back")
+	_add_touch_button(root, "◀", Vector2(48, -128), Vector2(58, 58), "left")
+	_add_touch_button(root, "▶", Vector2(176, -128), Vector2(58, 58), "right")
+	_add_touch_button(root, "FIRE", Vector2(-140, -130), Vector2(112, 84), "fire")
+
+	var help := Label.new()
+	help.text = "Desliza el dedo sobre la pantalla para girar la cámara"
+	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	help.position = Vector2(-170, -24)
+	help.size = Vector2(340, 22)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help.add_theme_font_size_override("font_size", 12)
+	help.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9, 0.8))
+	root.add_child(help)
 
 func _add_touch_button(root: Control, caption: String, offset: Vector2, dimensions: Vector2, action: String) -> void:
 	var button := Button.new()
@@ -238,11 +249,19 @@ func _set_touch_axis(action: String, pressed: bool) -> void:
 		"right": touch_move.x = 1 if pressed else 0
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if player == null:
+		return
+	if event is InputEventScreenDrag:
 		player.rotate_y(-event.relative.x * 0.003)
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if camera != null:
+			camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.003, deg_to_rad(-55), deg_to_rad(15))
+	elif event is InputEventMouseMotion and not OS.has_feature("mobile") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		player.rotate_y(-event.relative.x * 0.003)
+		if camera != null:
+			camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.003, deg_to_rad(-55), deg_to_rad(15))
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton and event.pressed and not OS.has_feature("mobile"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(delta: float) -> void:
@@ -256,16 +275,15 @@ func _physics_process(delta: float) -> void:
 	player.velocity.y -= 22.0 * delta
 	player.move_and_slide()
 
-	# En esta fase los clientes envían su posición al anfitrión; el anfitrión
-	# la retransmite para que todos vean a los demás jugadores.
-	net_send_accumulator += delta
-	if net_send_accumulator >= NET_SEND_INTERVAL:
-		net_send_accumulator = 0.0
-		var my_id := multiplayer.get_unique_id()
-		if multiplayer.is_server():
-			_broadcast_player_state(my_id, player.global_position, player.rotation.y)
-		else:
-			_submit_player_state.rpc_id(1, player.global_position, player.rotation.y)
+	if not offline_mode:
+		net_send_accumulator += delta
+		if net_send_accumulator >= NET_SEND_INTERVAL:
+			net_send_accumulator = 0.0
+			var my_id := multiplayer.get_unique_id()
+			if multiplayer.is_server():
+				_broadcast_player_state(my_id, player.global_position, player.rotation.y)
+			else:
+				_submit_player_state.rpc_id(1, player.global_position, player.rotation.y)
 
 	if multiplayer.is_server():
 		for bot in bots:
@@ -304,15 +322,15 @@ func _broadcast_player_state(peer_id: int, position: Vector3, yaw: float) -> voi
 
 @rpc("authority", "call_remote", "unreliable")
 func _apply_player_state(peer_id: int, position: Vector3, yaw: float) -> void:
-	if not network_players.has(peer_id):
-		return
-	if peer_id == multiplayer.get_unique_id():
+	if not network_players.has(peer_id) or peer_id == multiplayer.get_unique_id():
 		return
 	var avatar: CharacterBody3D = network_players[peer_id]
 	avatar.global_position = avatar.global_position.lerp(position, 0.65)
 	avatar.rotation.y = yaw
 
 func _shoot() -> void:
+	if camera == null or player == null:
+		return
 	if ammo <= 0:
 		status_label.text = "SIN MUNICIÓN"
 		return
@@ -336,7 +354,7 @@ func _shoot() -> void:
 		ammo = 30
 
 func _update_hud() -> void:
-	hud.text = "SUPERVIVIENTES: %d     ELIMINACIONES: %d\\nRANGO DE PRÁCTICA: %s" % [bots.size() + 1, eliminations, RankSystem.get_progress_text()]
+	hud.text = "SUPERVIVIENTES: %d     ELIMINACIONES: %d\nRANGO: %s" % [bots.size() + 1, eliminations, RankSystem.get_progress_text()]
 	health_bar.value = health
 	ammo_label.text = "MUNICIÓN  %02d" % ammo
 	if health <= 0:
