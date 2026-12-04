@@ -84,7 +84,7 @@ func _make_sound(frequency: float, duration: float, noisy: bool) -> AudioStreamW
 		if noisy:
 			wave = wave * 0.45 + randf_range(-1.0, 1.0) * 0.55
 		var harmonic := sin(TAU * frequency * 2.03 * t) * 0.22
-	var sample_value := int(clampf((wave * 0.78 + harmonic) * envelope, -1.0, 1.0) * 22000.0)
+		var sample_value := int(clampf((wave * 0.78 + harmonic) * envelope, -1.0, 1.0) * 22000.0)
 		samples.encode_s16(i * 2, sample_value)
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
