@@ -47,7 +47,7 @@ private data class MediaEntry(
 // El catálogo no incluye canales de pago ni señales reemitidas sin autorización.
 private val builtInCatalog = listOf(
     MediaEntry("abc-news", "ABC News", "https://abcnews-streams.akamaized.net/hls/live/2023560/abcnewshudson1/master.m3u8", "TV en vivo", "Noticias en directo"),
-    MediaEntry("cbs-news", "CBS News", "https://cbsnews.akamaized.net/hls/live/2020607/cbsnlineup/master.m3u8", "TV en vivo", "Noticias en directo"),
+    MediaEntry("cbs-news", "CBS News", "https://cbsnews.akamaized.net/hls/live/2020607/cbsnlineup_8/master.m3u8", "TV en vivo", "Noticias en directo"),
     MediaEntry("bloomberg", "Bloomberg", "https://bloomberg.com/media-manifest/streams/us.m3u8", "TV en vivo", "Economía y actualidad"),
     MediaEntry("nasa", "NASA TV", "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master_2000.m3u8", "TV en vivo", "Ciencia y espacio"),
     MediaEntry("reuters", "Reuters TV", "https://reuters-reutersnow-1-eu.rakuten.wurl.tv/playlist.m3u8", "TV en vivo", "Noticias internacionales"),
