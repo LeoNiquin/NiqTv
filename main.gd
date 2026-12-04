@@ -46,7 +46,9 @@ var minimap_bot_markers: Array[ColorRect] = []
 func _ready() -> void:
 	# Immersive fullscreen on Android; keeps the arena edge-to-edge.
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	offline_mode = multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	# A partida de práctica cierra la sala online y deja el peer en null.
+	# Sin peer también estamos en modo offline: hay que crear jugador local y bots.
+	offline_mode = multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	_build_world()
 	_build_pickups()
 	shot_audio = AudioStreamPlayer.new()
