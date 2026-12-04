@@ -25,6 +25,10 @@ var ammo_label: Label
 var status_label: Label
 var shot_audio: AudioStreamPlayer
 var hit_audio: AudioStreamPlayer
+var reload_audio: AudioStreamPlayer
+var footstep_audio: AudioStreamPlayer
+var footstep_accumulator := 0.0
+var crosshair: Label
 
 func _ready() -> void:
 	# Immersive fullscreen on Android; keeps the arena edge-to-edge.
@@ -37,6 +41,14 @@ func _ready() -> void:
 	hit_audio = AudioStreamPlayer.new()
 	hit_audio.stream = _make_sound(660.0, 0.22, false)
 	add_child(hit_audio)
+	reload_audio = AudioStreamPlayer.new()
+	reload_audio.stream = _make_sound(240.0, 0.38, true)
+	reload_audio.volume_db = -5.0
+	add_child(reload_audio)
+	footstep_audio = AudioStreamPlayer.new()
+	footstep_audio.stream = _make_sound(85.0, 0.10, true)
+	footstep_audio.volume_db = -14.0
+	add_child(footstep_audio)
 	if offline_mode:
 		_build_bots()
 		_spawn_network_player(multiplayer.get_unique_id(), Vector3(0, 1, 0))
@@ -65,7 +77,8 @@ func _make_sound(frequency: float, duration: float, noisy: bool) -> AudioStreamW
 		var wave := sin(TAU * frequency * t)
 		if noisy:
 			wave = wave * 0.45 + randf_range(-1.0, 1.0) * 0.55
-		var sample_value := int(clampf(wave * envelope, -1.0, 1.0) * 22000.0)
+		var harmonic := sin(TAU * frequency * 2.03 * t) * 0.22
+	var sample_value := int(clampf((wave * 0.78 + harmonic) * envelope, -1.0, 1.0) * 22000.0)
 		samples.encode_s16(i * 2, sample_value)
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
@@ -234,13 +247,16 @@ func _on_network_peer_disconnected(peer_id: int) -> void:
 		avatar.queue_free()
 
 func _build_bots() -> void:
+	var uniforms: Array[Color] = [Color(0.72, 0.16, 0.12), Color(0.20, 0.34, 0.25), Color(0.18, 0.28, 0.52), Color(0.52, 0.38, 0.16), Color(0.34, 0.20, 0.42), Color(0.24, 0.30, 0.33)]
+	var classes := ["ASALTANTE", "EXPLORADOR", "TIRADOR", "VETERANO", "GUARDIA", "COMANDO"]
 	for i in range(BOT_COUNT):
 		var bot := CharacterBody3D.new()
 		bot.position = Vector3(randf_range(-25, 25), 1, randf_range(-25, 25))
-		bot.set_meta("health", 2)
+		bot.set_meta("health", 2 + (1 if i == 3 or i == 5 else 0))
+		bot.set_meta("enemy_class", classes[i])
 		if bot.position.length() < 10:
 			bot.position.x += 18
-		_build_humanoid(bot, Color(0.72, 0.16, 0.12), "SAQUEADOR", true)
+		_build_humanoid(bot, uniforms[i], classes[i], true)
 		var shape := CollisionShape3D.new()
 		var cap := CapsuleShape3D.new()
 		cap.radius = 0.48
@@ -315,6 +331,16 @@ func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enem
 	_add_part(actor, CylinderMesh.new(), Vector3(0.27, 0.0, -0.88), Vector3(0.055, 0.44, 0.055), dark)
 	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.20, -0.38), Vector3(0.11, 0.26, 0.13), dark)
 	_add_part(actor, BoxMesh.new(), Vector3(0, 0.48, -0.355), Vector3(0.11, 0.07, 0.035), accent)
+	if enemy:
+		# Different silhouettes and gear make enemy classes recognizable at a glance.
+		var shoulder_mark := StandardMaterial3D.new()
+		shoulder_mark.albedo_color = accent.albedo_color
+		_add_part(actor, BoxMesh.new(), Vector3(-0.44, 0.48, -0.10), Vector3(0.16, 0.12, 0.32), shoulder_mark)
+		_add_part(actor, BoxMesh.new(), Vector3(0.0, 0.12, 0.29), Vector3(0.34, 0.38, 0.10), dark)
+		if uniform_color.r > 0.6:
+			_add_part(actor, BoxMesh.new(), Vector3(0, 1.25, 0), Vector3(0.56, 0.10, 0.40), accent)
+		elif uniform_color.b > 0.45:
+			_add_part(actor, BoxMesh.new(), Vector3(0, 1.30, 0), Vector3(0.16, 0.28, 0.16), accent)
 
 	var label := Label3D.new()
 	label.text = tag_text
@@ -365,6 +391,16 @@ func _build_hud() -> void:
 	ammo_label.add_theme_font_size_override("font_size", 20)
 	ammo_label.add_theme_color_override("font_color", Color(1, 0.82, 0.28))
 	root.add_child(ammo_label)
+
+	crosshair = Label.new()
+	crosshair.text = "+"
+	crosshair.set_anchors_preset(Control.PRESET_CENTER)
+	crosshair.position = Vector2(-10, -19)
+	crosshair.size = Vector2(20, 38)
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.add_theme_font_size_override("font_size", 30)
+	crosshair.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34, 0.9))
+	root.add_child(crosshair)
 
 	status_label = Label.new()
 	status_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -446,6 +482,14 @@ func _physics_process(delta: float) -> void:
 	player.velocity.z = direction.z * PLAYER_SPEED
 	player.velocity.y -= 22.0 * delta
 	player.move_and_slide()
+	if move.length() > 0.12 and footstep_audio != null:
+		footstep_accumulator += delta
+		if footstep_accumulator >= 0.42:
+			footstep_accumulator = 0.0
+			footstep_audio.pitch_scale = randf_range(0.88, 1.12)
+			footstep_audio.play()
+	else:
+		footstep_accumulator = 0.0
 
 	if not offline_mode:
 		net_send_accumulator += delta
@@ -513,6 +557,8 @@ func _reload_weapon() -> void:
 	if ammo < 30 and health > 0:
 		ammo = 30
 		status_label.text = "CARGADOR COMPLETO"
+		if reload_audio != null:
+			reload_audio.play()
 
 func _shoot() -> void:
 	if camera == null or player == null or health <= 0 or fire_cooldown > 0.0:
