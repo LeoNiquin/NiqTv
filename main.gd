@@ -110,15 +110,8 @@ func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
 	avatar.name = "Player_%d" % peer_id
 	avatar.position = spawn_position
 	avatar.set_meta("peer_id", peer_id)
-	var mesh := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.48
-	capsule.height = 1.9
-	mesh.mesh = capsule
-	var material := StandardMaterial3D.new()
-	material.albedo_color = ProfileData.get_avatar_color() if peer_id == multiplayer.get_unique_id() else (Color(1.0, 0.68, 0.12) if peer_id == 1 else Color(0.12, 0.62, 0.95))
-	mesh.material_override = material
-	avatar.add_child(mesh)
+	var avatar_color: Color = ProfileData.get_avatar_color() if peer_id == multiplayer.get_unique_id() else (Color(1.0, 0.68, 0.12) if peer_id == 1 else Color(0.12, 0.62, 0.95))
+	_build_humanoid(avatar, avatar_color, "JUGADOR %d" % peer_id, false)
 	var collision := CollisionShape3D.new()
 	var capsule_shape := CapsuleShape3D.new()
 	capsule_shape.radius = 0.48
@@ -151,15 +144,7 @@ func _build_bots() -> void:
 		bot.position = Vector3(randf_range(-25, 25), 1, randf_range(-25, 25))
 		if bot.position.length() < 10:
 			bot.position.x += 18
-		var mesh := MeshInstance3D.new()
-		var capsule := CapsuleMesh.new()
-		capsule.radius = 0.48
-		capsule.height = 1.8
-		mesh.mesh = capsule
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.72, 0.16, 0.12)
-		mesh.material_override = mat
-		bot.add_child(mesh)
+		_build_humanoid(bot, Color(0.72, 0.16, 0.12), "SAQUEADOR", true)
 		var shape := CollisionShape3D.new()
 		var cap := CapsuleShape3D.new()
 		cap.radius = 0.48
@@ -168,6 +153,51 @@ func _build_bots() -> void:
 		bot.add_child(shape)
 		add_child(bot)
 		bots.append(bot)
+
+func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enemy: bool) -> void:
+	var uniform := StandardMaterial3D.new()
+	uniform.albedo_color = uniform_color
+	uniform.roughness = 0.82
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.075, 0.09, 0.12)
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.72, 0.52, 0.38)
+	var visor := StandardMaterial3D.new()
+	visor.albedo_color = Color(0.025, 0.12, 0.16)
+	visor.metallic = 0.55
+	visor.roughness = 0.22
+
+	_add_part(actor, BoxMesh.new(), Vector3(0, 0.18, 0), Vector3(0.78, 0.78, 0.42), uniform)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 0.82, 0), Vector3(0.42, 0.46, 0.42), skin)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 0.88, -0.19), Vector3(0.34, 0.19, 0.12), visor)
+	_add_part(actor, BoxMesh.new(), Vector3(-0.49, 0.18, 0), Vector3(0.22, 0.68, 0.25), uniform)
+	_add_part(actor, BoxMesh.new(), Vector3(0.49, 0.18, 0), Vector3(0.22, 0.68, 0.25), uniform)
+	_add_part(actor, BoxMesh.new(), Vector3(-0.22, -0.55, 0), Vector3(0.27, 0.72, 0.31), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.55, 0), Vector3(0.27, 0.72, 0.31), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(-0.22, -0.94, -0.08), Vector3(0.34, 0.18, 0.48), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.94, -0.08), Vector3(0.34, 0.18, 0.48), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0, 0.28, -0.24), Vector3(0.24, 0.12, 0.05), visor)
+	_add_part(actor, BoxMesh.new(), Vector3(0, -0.02, -0.25), Vector3(0.42, 0.13, 0.05), dark)
+	# Rifle silhouette held in front of the torso.
+	_add_part(actor, BoxMesh.new(), Vector3(0.28, -0.02, -0.43), Vector3(0.12, 0.13, 0.78), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.28, -0.08, -0.23), Vector3(0.16, 0.25, 0.18), dark)
+
+	var label := Label3D.new()
+	label.text = tag_text
+	label.position = Vector3(0, 1.35, 0)
+	label.font_size = 32
+	label.pixel_size = 0.006
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(1.0, 0.36, 0.25) if enemy else Color(1.0, 0.85, 0.35)
+	actor.add_child(label)
+
+func _add_part(parent: Node3D, mesh_resource: PrimitiveMesh, part_position: Vector3, part_scale: Vector3, material: Material) -> void:
+	var part := MeshInstance3D.new()
+	mesh_resource.material = material
+	part.mesh = mesh_resource
+	part.position = part_position
+	part.scale = part_scale
+	parent.add_child(part)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
