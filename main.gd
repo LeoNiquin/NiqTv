@@ -27,6 +27,7 @@ var shot_audio: AudioStreamPlayer
 var hit_audio: AudioStreamPlayer
 var reload_audio: AudioStreamPlayer
 var footstep_audio: AudioStreamPlayer
+var pickup_audio: AudioStreamPlayer
 var footstep_accumulator := 0.0
 var crosshair: Label
 
@@ -35,6 +36,7 @@ func _ready() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	offline_mode = multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	_build_world()
+	_build_pickups()
 	shot_audio = AudioStreamPlayer.new()
 	shot_audio.stream = _make_sound(95.0, 0.16, true)
 	add_child(shot_audio)
@@ -49,6 +51,10 @@ func _ready() -> void:
 	footstep_audio.stream = _make_sound(85.0, 0.10, true)
 	footstep_audio.volume_db = -14.0
 	add_child(footstep_audio)
+	pickup_audio = AudioStreamPlayer.new()
+	pickup_audio.stream = _make_sound(880.0, 0.20, false)
+	pickup_audio.volume_db = -7.0
+	add_child(pickup_audio)
 	if offline_mode:
 		_build_bots()
 		_spawn_network_player(multiplayer.get_unique_id(), Vector3(0, 1, 0))
@@ -196,6 +202,63 @@ func _box(pos: Vector3, size: Vector3, color: Color, collision: bool) -> void:
 		body.add_child(shape)
 	add_child(body)
 
+
+func _build_pickups() -> void:
+	# Collectibles add a reason to explore the arena and recover during practice.
+	var placements := [
+		{"position": Vector3(-12, 0.55, 7), "kind": "medkit"},
+		{"position": Vector3(13, 0.55, -8), "kind": "medkit"},
+		{"position": Vector3(-22, 0.55, -18), "kind": "ammo"},
+		{"position": Vector3(24, 0.55, 19), "kind": "ammo"},
+		{"position": Vector3(4, 0.55, 25), "kind": "medkit"},
+		{"position": Vector3(-5, 0.55, -25), "kind": "ammo"}
+	]
+	for item in placements:
+		var pickup := Area3D.new()
+		pickup.name = "Pickup_" + str(item.kind)
+		pickup.position = item.position
+		pickup.set_meta("kind", item.kind)
+		var mesh := MeshInstance3D.new()
+		var shape_mesh: PrimitiveMesh = CylinderMesh.new() if item.kind == "medkit" else BoxMesh.new()
+		if shape_mesh is CylinderMesh:
+			(shape_mesh as CylinderMesh).top_radius = 0.38
+			(shape_mesh as CylinderMesh).bottom_radius = 0.38
+			(shape_mesh as CylinderMesh).height = 0.65
+		else:
+			(shape_mesh as BoxMesh).size = Vector3(0.62, 0.62, 0.62)
+		mesh.mesh = shape_mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.12, 0.85, 0.36) if item.kind == "medkit" else Color(1.0, 0.68, 0.12)
+		material.emission_enabled = true
+		material.emission = material.albedo_color * 0.35
+		mesh.material_override = material
+		pickup.add_child(mesh)
+		var collision := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = 1.0
+		collision.shape = sphere
+		pickup.add_child(collision)
+		pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
+		add_child(pickup)
+
+func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
+	if body != player or not is_instance_valid(pickup):
+		return
+	var kind: String = pickup.get_meta("kind", "ammo")
+	if kind == "medkit":
+		if health >= 100:
+			return
+		health = mini(100, health + 35)
+		status_label.text = "BOTIQUÍN · +35 VIDA"
+	else:
+		if ammo >= 30:
+			return
+		ammo = mini(30, ammo + 15)
+		status_label.text = "MUNICIÓN · +15 BALAS"
+	if pickup_audio != null:
+		pickup_audio.play()
+	pickup.queue_free()
+
 func _spawn_position_for(peer_id: int) -> Vector3:
 	var angle := float(peer_id) * 2.399
 	return Vector3(cos(angle) * 7.0, 1.0, sin(angle) * 7.0)
@@ -256,6 +319,8 @@ func _build_bots() -> void:
 		bot.position = Vector3(randf_range(-25, 25), 1, randf_range(-25, 25))
 		bot.set_meta("health", 2 + (1 if i == 3 or i == 5 else 0))
 		bot.set_meta("enemy_class", classes[i])
+		bot.set_meta("attack_cooldown", randf_range(0.2, 1.2))
+		bot.set_meta("patrol_angle", randf_range(-PI, PI))
 		if bot.position.length() < 10:
 			bot.position.x += 18
 		_build_humanoid(bot, uniforms[i], classes[i], true)
@@ -519,20 +584,22 @@ func _physics_process(delta: float) -> void:
 				continue
 			var to_player := player.global_position - bot.global_position
 			to_player.y = 0
-			if to_player.length() > 1.6:
-				var chase := to_player.normalized()
-				bot.velocity.x = chase.x * BOT_SPEED
-				bot.velocity.z = chase.z * BOT_SPEED
-				bot.velocity.y -= 22.0 * delta
-				bot.move_and_slide()
-			if to_player.length() < 2.0:
-				bot_attack_accumulator += delta
-				if bot_attack_accumulator >= 1.0:
-					bot_attack_accumulator = 0.0
-					health = max(0, health - 8)
-					status_label.text = "¡TE ESTÁN ATACANDO!"
+			var target_direction := to_player.normalized() if to_player.length() > 0.01 else Vector3.ZERO
+			if to_player.length() > 2.2:
+				bot.velocity.x = target_direction.x * BOT_SPEED
+				bot.velocity.z = target_direction.z * BOT_SPEED
+				bot.rotation.y = lerp_angle(bot.rotation.y, atan2(-target_direction.x, -target_direction.z), delta * 5.0)
 			else:
-				bot_attack_accumulator = 0.0
+				bot.velocity.x = move_toward(bot.velocity.x, 0.0, BOT_SPEED * delta)
+				bot.velocity.z = move_toward(bot.velocity.z, 0.0, BOT_SPEED * delta)
+			bot.velocity.y -= 22.0 * delta
+			bot.move_and_slide()
+			var attack_timer := maxf(0.0, float(bot.get_meta("attack_cooldown", 1.0)) - delta)
+			if to_player.length() < 2.2 and attack_timer <= 0.0:
+				health = max(0, health - 5)
+				status_label.text = "¡%s TE ATACA!" % str(bot.get_meta("enemy_class", "ENEMIGO"))
+				attack_timer = 1.8
+			bot.set_meta("attack_cooldown", attack_timer)
 
 	if fire_requested or Input.is_action_just_pressed("fire"):
 		fire_requested = false
