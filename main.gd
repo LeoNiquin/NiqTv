@@ -16,6 +16,9 @@ var eliminations := 0
 var bots: Array[CharacterBody3D] = []
 var touch_move := Vector2.ZERO
 var fire_requested := false
+var reload_requested := false
+var fire_cooldown := 0.0
+var bot_attack_accumulator := 0.0
 var hud: Label
 var health_bar: ProgressBar
 var ammo_label: Label
@@ -170,6 +173,7 @@ func _build_bots() -> void:
 	for i in range(BOT_COUNT):
 		var bot := CharacterBody3D.new()
 		bot.position = Vector3(randf_range(-25, 25), 1, randf_range(-25, 25))
+		bot.set_meta("health", 2)
 		if bot.position.length() < 10:
 			bot.position.x += 18
 		_build_humanoid(bot, Color(0.72, 0.16, 0.12), "SAQUEADOR", true)
@@ -272,6 +276,7 @@ func _build_hud() -> void:
 	_add_touch_button(root, "▼", Vector2(112, -66), Vector2(58, 58), "back")
 	_add_touch_button(root, "◀", Vector2(48, -128), Vector2(58, 58), "left")
 	_add_touch_button(root, "▶", Vector2(176, -128), Vector2(58, 58), "right")
+	_add_touch_button(root, "RECARGAR", Vector2(-140, -224), Vector2(112, 58), "reload")
 	_add_touch_button(root, "FIRE", Vector2(-140, -130), Vector2(112, 84), "fire")
 
 	var help := Label.new()
@@ -295,6 +300,8 @@ func _add_touch_button(root: Control, caption: String, offset: Vector2, dimensio
 	root.add_child(button)
 	if action == "fire":
 		button.button_down.connect(func(): fire_requested = true)
+	elif action == "reload":
+		button.pressed.connect(_reload_weapon)
 	else:
 		button.button_down.connect(func(): _set_touch_axis(action, true))
 		button.button_up.connect(func(): _set_touch_axis(action, false))
@@ -324,6 +331,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if player == null:
+		return
+	fire_cooldown = maxf(0.0, fire_cooldown - delta)
+	if health <= 0:
+		player.velocity = Vector3.ZERO
+		_update_hud()
 		return
 	var keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var move := (keyboard + touch_move).limit_length()
@@ -356,11 +368,20 @@ func _physics_process(delta: float) -> void:
 				bot.velocity.y -= 22.0 * delta
 				bot.move_and_slide()
 			if to_player.length() < 2.0:
-				health = max(0, health - int(5 * delta))
+				bot_attack_accumulator += delta
+				if bot_attack_accumulator >= 1.0:
+					bot_attack_accumulator = 0.0
+					health = max(0, health - 8)
+					status_label.text = "¡TE ESTÁN ATACANDO!"
+			else:
+				bot_attack_accumulator = 0.0
 
 	if fire_requested or Input.is_action_just_pressed("fire"):
 		fire_requested = false
 		_shoot()
+	if reload_requested:
+		reload_requested = false
+		_reload_weapon()
 	_update_hud()
 
 @rpc("any_peer", "call_remote", "unreliable")
@@ -386,10 +407,18 @@ func _apply_player_state(peer_id: int, position: Vector3, yaw: float) -> void:
 	avatar.global_position = avatar.global_position.lerp(position, 0.65)
 	avatar.rotation.y = yaw
 
+func _reload_weapon() -> void:
+	if ammo < 30 and health > 0:
+		ammo = 30
+		status_label.text = "CARGADOR COMPLETO"
+
 func _shoot() -> void:
-	if camera == null or player == null:
+	if camera == null or player == null or health <= 0 or fire_cooldown > 0.0:
 		return
+	fire_cooldown = 0.22
 	if ammo <= 0:
+		status_label.text = "PULSA RECARGAR"
+		return
 		status_label.text = "SIN MUNICIÓN"
 		return
 	ammo -= 1
@@ -401,19 +430,23 @@ func _shoot() -> void:
 	query.exclude = [player]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit and hit.collider in bots:
-		var target = hit.collider
-		bots.erase(target)
-		target.queue_free()
-		eliminations += 1
+		var target: CharacterBody3D = hit.collider
+		var remaining_health := int(target.get_meta("health", 2)) - 1
+		target.set_meta("health", remaining_health)
 		if hit_audio != null:
 			hit_audio.play()
-		RankSystem.add_practice_points(25)
-		status_label.text = "¡OBJETIVO ELIMINADO!"
+		if remaining_health <= 0:
+			bots.erase(target)
+			target.queue_free()
+			eliminations += 1
+			RankSystem.add_practice_points(25)
+			status_label.text = "¡SAQUEADOR ELIMINADO!"
+		else:
+			status_label.text = "IMPACTO · FALTA OTRO DISPARO"
 	else:
 		status_label.text = "DISPARO"
 	if ammo == 0:
-		status_label.text = "SIN MUNICIÓN · RECARGA AUTOMÁTICA"
-		ammo = 30
+		status_label.text = "SIN MUNICIÓN · PULSA RECARGAR"
 
 func _update_hud() -> void:
 	hud.text = "SUPERVIVIENTES: %d     ELIMINACIONES: %d\nRANGO: %s" % [bots.size() + 1, eliminations, RankSystem.get_progress_text()]
