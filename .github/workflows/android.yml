@@ -1,4 +1,4 @@
-name: Build NiqTV APK
+name: Build NIQ BATTLE Android APK
 
 on:
   workflow_dispatch:
@@ -6,24 +6,20 @@ on:
     branches: [ main ]
 
 jobs:
-  build:
+  build-android:
     runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --verbose --path . --export-debug "Android" build/niq-battle.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NiqTV-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: NIQ-BATTLE-Android
+          path: build/niq-battle.apk
+          if-no-files-found: error
