@@ -130,7 +130,7 @@ private fun NiqTVApp() {
                 val existingUrls = channels.map { it.url }.toSet()
                 val newItems = imported.filterNot { it.url in existingUrls }
                 channels.addAll(newItems)
-                Toast.makeText(context, "Importados: \${newItems.size} elementos", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Importados: ${newItems.size} elementos", Toast.LENGTH_LONG).show()
             }.onFailure {
                 Toast.makeText(context, "No se pudo importar la lista M3U", Toast.LENGTH_LONG).show()
             }
