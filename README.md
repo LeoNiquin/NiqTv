@@ -1,28 +1,35 @@
 # NiqTV
 
-NiqTV es una aplicación Android en Kotlin + Jetpack Compose, pensada para teléfonos y Android TV. Utiliza Media3/ExoPlayer para reproducir enlaces compatibles dentro de la propia aplicación.
+Aplicación Android en Kotlin + Jetpack Compose para teléfonos y Android TV. Incluye reproductor integrado Media3/ExoPlayer.
 
-## Funciones implementadas en el proyecto
-- Interfaz oscura con detalles amarillo/dorado y navegación por Inicio, TV en vivo, Deportes, Películas y Series.
-- Biblioteca local persistente: los enlaces agregados permanecen guardados al cerrar y volver a abrir la app.
-- Formulario para registrar nombre, URL y categoría.
-- Validación básica de enlaces HTTP/HTTPS.
-- Búsqueda por nombre dentro de cada sección.
-- Eliminación de elementos de la biblioteca.
-- Reproductor integrado para fuentes compatibles HLS (.m3u8) y MP4, sin depender de VLC.
-- Mensajes básicos cuando el reproductor no puede abrir una fuente.
+## Funciones presentes en el código
+- Interfaz oscura con detalles dorados y secciones Inicio, TV en vivo, Deportes, Películas y Series.
+- Biblioteca local persistente: los enlaces agregados se conservan al cerrar la aplicación.
+- Alta manual de contenido por nombre, enlace HTTP/HTTPS y categoría.
+- Importación de listas M3U desde archivos del dispositivo.
+- Detección básica de categorías desde el atributo `group-title` (deportes, películas y series).
+- Evita importar dos veces la misma URL.
+- Búsqueda y eliminación de elementos.
+- Reproductor integrado con módulos Media3 para MP4, HLS (.m3u8) y DASH (.mpd).
 - Icono de aplicación NiqTV.
-- Flujo de GitHub Actions para compilar un APK de depuración y publicarlo como artefacto.
+- Compilación automática de APK de depuración mediante GitHub Actions.
 
-## Importante: contenido y proveedores
-La aplicación no incluye canales, listas IPTV, películas ni series de terceros. Para mostrar programación real se deben agregar URLs o integrar un proveedor/catálogo con autorización y derechos de distribución. Un enlace puede dejar de funcionar o bloquear la reproducción en apps externas; NiqTV no puede garantizar la disponibilidad de servicios de terceros.
+## Contenido y derechos
+NiqTV no trae canales, películas ni series de terceros preinstalados. Debes importar únicamente listas M3U o enlaces de proveedores que tengas autorización para usar y distribuir. No se garantiza que un enlace de terceros funcione siempre: puede expirar, requerir autenticación, DRM o bloquear la reproducción externa.
 
-La biblioteca actual se guarda localmente en el dispositivo. No hay todavía cuentas de usuario, sincronización en la nube, catálogo automático, guía EPG, favoritos sincronizados ni sistema de suscripción.
+## Lo que todavía requiere configuración o trabajo
+- Proveedor/catálogo autorizado para programación en vivo, películas y series.
+- Guía EPG, logos y metadatos enriquecidos.
+- Cuentas, perfiles y sincronización en la nube (requiere elegir y configurar backend, por ejemplo Firebase).
+- Pruebas funcionales en modelos reales de Android y Android TV.
+- Firma de versión release y política de privacidad antes de distribuir públicamente.
 
-## Generar el APK
-1. Abre la pestaña **Actions** del repositorio.
+La biblioteca actual se guarda solo en el dispositivo y no se sincroniza entre equipos.
+
+## Generar APK de prueba
+1. Abre **Actions** en GitHub.
 2. Selecciona **Build NiqTV APK**.
-3. Abre la ejecución más reciente y espera a que termine correctamente.
+3. Abre la ejecución más reciente y espera que termine correctamente.
 4. Descarga el artefacto **NiqTV-debug**.
 
-El APK de depuración sirve para pruebas. Antes de publicar la aplicación se debe probar en teléfonos y Android TV reales, revisar permisos, estabilidad, compatibilidad de fuentes y generar una versión firmada de lanzamiento.
+El APK debug es para pruebas. No es todavía una versión release firmada para publicación.
