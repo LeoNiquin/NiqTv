@@ -1,20 +1,22 @@
 # NIQ BATTLE
 
-Proyecto Android de supervivencia 3D. Este repositorio se reutiliza para reemplazar la antigua aplicación NiqTV.
+Prototipo Android de arena de supervivencia 3D con menú de salas multijugador inicial.
 
-## Estado
-Primera demostración jugable: arena 3D, personaje controlable, enemigos básicos, disparo por raycast, vida, munición y controles táctiles/teclado.
+## Funciones actuales
+- Arena 3D de práctica, personaje, bots, disparos, vida y munición.
+- Progreso de rangos local de práctica: Bronce, Plata, Oro, Platino, Diamante, Élite y Leyenda.
+- Lobby para crear una sala ENet o conectarse a la IP de un anfitrión.
+- El anfitrión puede ordenar el inicio de la escena de partida para los clientes conectados.
+- Límite inicial de 12 conexiones; puerto UDP 8910.
 
-## Abrir
+## Probar con Godot
 1. Instala Godot 4.3 o superior.
-2. Importa este repositorio como proyecto Godot usando este directorio.
-3. Abre `Main.tscn` y ejecuta el proyecto.
+2. Importa el repositorio como proyecto Godot.
+3. Ejecuta el proyecto; abre el menú NIQ BATTLE.
+4. Para pruebas en una misma red, un jugador crea la sala y los demás escriben su IP local.
+5. Para conexiones desde internet, el anfitrión debe permitir/reenviar UDP 8910 en su router o usar un servidor público.
 
-## Próximas etapas
-- Modelos 3D originales, animaciones, sonido y efectos.
-- Cámara y controles táctiles mejorados.
-- Inventario, loot, zona segura y partidas por rondas.
-- Optimización para distintos teléfonos Android.
-- Multijugador en línea (fase posterior).
+## Limitaciones importantes
+Esta es la primera base de salas y conexión ENet, no un multijugador competitivo terminado. Todavía falta sincronizar personajes, movimiento, disparos, daño, inventario y estado de la partida entre jugadores. No hay matchmaking público, cuentas en la nube ni ranking competitivo validado por servidor. Los puntos actuales son solo de práctica local. No compartas tu IP pública con desconocidos.
 
-Juego original inspirado en el género Battle Royale; no utiliza recursos ni marcas de Free Fire.
+Juego original del género Battle Royale. NIQ BATTLE no utiliza recursos ni marcas de Free Fire.
