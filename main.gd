@@ -36,6 +36,8 @@ var footstep_audio: AudioStreamPlayer
 var pickup_audio: AudioStreamPlayer
 var footstep_accumulator := 0.0
 var crosshair: Label
+var camera_pitch := deg_to_rad(-24.0)
+var recoil_amount := 0.0
 
 func _ready() -> void:
 	# Immersive fullscreen on Android; keeps the arena edge-to-edge.
@@ -301,6 +303,7 @@ func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
 		player = avatar
 		camera = Camera3D.new()
 		camera.position = Vector3(0, 5.1, 8.5)
+		camera_pitch = deg_to_rad(-24.0)
 		camera.rotation_degrees = Vector3(-24, 0, 0)
 		camera.fov = 76.0
 		camera.far = 180.0
@@ -551,7 +554,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		player.rotate_y(-event.relative.x * 0.003)
 		if camera != null:
-			camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.003, deg_to_rad(-55), deg_to_rad(15))
+			camera_pitch = clampf(camera_pitch - event.relative.y * 0.003, deg_to_rad(-55), deg_to_rad(15))
 	elif event is InputEventMouseMotion and not OS.has_feature("mobile") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.rotate_y(-event.relative.x * 0.003)
 		if camera != null:
@@ -630,6 +633,8 @@ func _physics_process(delta: float) -> void:
 		reload_requested = false
 		_reload_weapon()
 	if camera != null:
+		recoil_amount = move_toward(recoil_amount, 0.0, delta * deg_to_rad(24.0))
+		camera.rotation.x = clampf(camera_pitch - recoil_amount, deg_to_rad(-60), deg_to_rad(15))
 		camera.fov = lerpf(camera.fov, 54.0 if aiming else 76.0, delta * 8.0)
 	_update_hud()
 
@@ -667,6 +672,7 @@ func _shoot() -> void:
 	if camera == null or player == null or health <= 0 or fire_cooldown > 0.0:
 		return
 	fire_cooldown = 0.22
+	recoil_amount = minf(recoil_amount + deg_to_rad(1.8 if not aiming else 1.0), deg_to_rad(7.0))
 	if ammo <= 0:
 		status_label.text = "PULSA RECARGAR"
 		return
