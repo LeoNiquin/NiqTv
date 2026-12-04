@@ -229,9 +229,9 @@ func _build_hud() -> void:
 func _add_touch_button(root: Control, caption: String, offset: Vector2, dimensions: Vector2, action: String) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.size = dimensions
-	button.position = offset
 	button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if action != "fire" else Control.PRESET_BOTTOM_RIGHT)
+	button.position = offset
+	button.size = dimensions
 	button.add_theme_font_size_override("font_size", 20)
 	button.modulate = Color(1, 1, 1, 0.88)
 	root.add_child(button)
