@@ -39,6 +39,9 @@ var footstep_accumulator := 0.0
 var crosshair: Label
 var camera_pitch := deg_to_rad(-24.0)
 var recoil_amount := 0.0
+var minimap_panel: Panel
+var minimap_player_marker: ColorRect
+var minimap_bot_markers: Array[ColorRect] = []
 
 func _ready() -> void:
 	# Immersive fullscreen on Android; keeps the arena edge-to-edge.
@@ -592,6 +595,35 @@ func _build_hud() -> void:
 	ammo_label.add_theme_color_override("font_color", Color(1, 0.82, 0.28))
 	root.add_child(ammo_label)
 
+	# Compact minimap: yellow arrow is the player, red dots are nearby bots.
+	minimap_panel = Panel.new()
+	minimap_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap_panel.position = Vector2(-142, 112)
+	minimap_panel.size = Vector2(120, 120)
+	var map_style := StyleBoxFlat.new()
+	map_style.bg_color = Color(0.025, 0.045, 0.055, 0.88)
+	map_style.border_color = Color(0.95, 0.70, 0.16, 0.95)
+	map_style.set_border_width_all(2)
+	map_style.set_corner_radius_all(10)
+	minimap_panel.add_theme_stylebox_override("panel", map_style)
+	root.add_child(minimap_panel)
+	var map_title := Label.new()
+	map_title.text = "RADAR"
+	map_title.position = Vector2(8, 3)
+	map_title.add_theme_font_size_override("font_size", 10)
+	map_title.add_theme_color_override("font_color", Color(0.92, 0.86, 0.62))
+	minimap_panel.add_child(map_title)
+	minimap_player_marker = ColorRect.new()
+	minimap_player_marker.color = Color(1.0, 0.82, 0.12)
+	minimap_player_marker.size = Vector2(9, 9)
+	minimap_panel.add_child(minimap_player_marker)
+	for i in range(BOT_COUNT):
+		var marker := ColorRect.new()
+		marker.color = Color(1.0, 0.20, 0.16)
+		marker.size = Vector2(7, 7)
+		minimap_panel.add_child(marker)
+		minimap_bot_markers.append(marker)
+
 	crosshair = Label.new()
 	crosshair.text = "+"
 	crosshair.set_anchors_preset(Control.PRESET_CENTER)
@@ -847,5 +879,23 @@ func _update_hud() -> void:
 	var total_seconds := int(match_elapsed)
 	timer_label.text = "%02d:%02d" % [total_seconds / 60, total_seconds % 60]
 	ammo_label.text = "MUNICIÓN  %02d" % ammo
+	_update_minimap()
 	if health <= 0:
 		status_label.text = "TE HAN ELIMINADO · REINICIA LA PARTIDA"
+
+func _update_minimap() -> void:
+	if minimap_panel == null or player == null:
+		return
+	var player_x := clampf((player.global_position.x + 55.0) / 110.0, 0.0, 1.0)
+	var player_z := clampf((player.global_position.z + 55.0) / 110.0, 0.0, 1.0)
+	minimap_player_marker.position = Vector2(8.0 + player_x * 96.0, 18.0 + player_z * 94.0)
+	for i in range(minimap_bot_markers.size()):
+		var marker := minimap_bot_markers[i]
+		if i < bots.size() and is_instance_valid(bots[i]):
+			var bot := bots[i]
+			var bot_x := clampf((bot.global_position.x + 55.0) / 110.0, 0.0, 1.0)
+			var bot_z := clampf((bot.global_position.z + 55.0) / 110.0, 0.0, 1.0)
+			marker.position = Vector2(9.0 + bot_x * 96.0, 19.0 + bot_z * 94.0)
+			marker.visible = true
+		else:
+			marker.visible = false
