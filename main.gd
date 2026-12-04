@@ -677,6 +677,25 @@ func _reload_weapon() -> void:
 		if reload_audio != null:
 			reload_audio.play()
 
+func _spawn_combat_effect(effect_position: Vector3, effect_color: Color, effect_size: float, duration: float) -> void:
+	var effect := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.5
+	sphere.height = 1.0
+	effect.mesh = sphere
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = effect_color
+	material.emission_enabled = true
+	material.emission = effect_color * 2.0
+	effect.material_override = material
+	effect.global_position = effect_position
+	effect.scale = Vector3.ONE * effect_size
+	add_child(effect)
+	var tween := create_tween()
+	tween.tween_property(effect, "scale", Vector3.ZERO, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(effect.queue_free)
+
 func _shoot() -> void:
 	if camera == null or player == null or health <= 0 or fire_cooldown > 0.0:
 		return
@@ -688,11 +707,15 @@ func _shoot() -> void:
 	ammo -= 1
 	if shot_audio != null:
 		shot_audio.play()
+	var muzzle_position := camera.global_position + (-camera.global_transform.basis.z * 1.25)
+	_spawn_combat_effect(muzzle_position, Color(1.0, 0.72, 0.20), 0.30, 0.09)
 	var from := camera.global_position
 	var to := from + (-camera.global_transform.basis.z * 70.0)
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.exclude = [player]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit:
+		_spawn_combat_effect(hit.position, Color(1.0, 0.38, 0.12), 0.22, 0.16)
 	if hit and hit.collider in bots:
 		var target: CharacterBody3D = hit.collider
 		var remaining_health := int(target.get_meta("health", 2)) - 1
