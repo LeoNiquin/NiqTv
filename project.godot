@@ -14,6 +14,7 @@ window/stretch/mode="canvas_items"
 
 [autoload]
 RankSystem="*res://rank_system.gd"
+ProfileData="*res://profile_data.gd"
 NetSession="*res://net_session.gd"
 
 [rendering]
