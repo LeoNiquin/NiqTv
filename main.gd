@@ -171,6 +171,13 @@ func _build_world() -> void:
 	_add_barricade(Vector3(10, 0, 10), -0.45)
 	_add_barricade(Vector3(-29, 0, 24), 0.15)
 	_add_barricade(Vector3(30, 0, -25), -0.2)
+	# Extra defensive positions and scattered terrain debris.
+	_add_sandbag_cover(Vector3(-18, 0, 18), 0.25)
+	_add_sandbag_cover(Vector3(19, 0, -19), -0.35)
+	_add_sandbag_cover(Vector3(0, 0, 32), 0.0)
+	for rock_pos in [Vector3(-35, 0, -10), Vector3(35, 0, 12), Vector3(-8, 0, 42), Vector3(12, 0, -42)]:
+		_add_rock_cluster(rock_pos)
+
 	# Low perimeter markers make the playable area easier to read.
 	for x in [-48.0, 48.0]:
 		for z in range(-40, 41, 10):
@@ -229,6 +236,37 @@ func _add_barricade(pos: Vector3, angle: float) -> void:
 	barrier.add_child(collision)
 	add_child(barrier)
 
+
+
+func _add_sandbag_cover(pos: Vector3, angle: float) -> void:
+	var cover := StaticBody3D.new()
+	cover.position = pos
+	cover.rotation.y = angle
+	for i in range(5):
+		var bag := MeshInstance3D.new()
+		var bag_mesh := BoxMesh.new()
+		bag_mesh.size = Vector3(1.05, 0.42, 0.58)
+		bag.mesh = bag_mesh
+		bag.position = Vector3(float(i - 2) * 0.88, 0.24, 0)
+		var bag_material := StandardMaterial3D.new()
+		bag_material.albedo_color = Color(0.48, 0.43, 0.30)
+		bag_material.roughness = 1.0
+		bag.material_override = bag_material
+		cover.add_child(bag)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(4.8, 0.48, 0.62)
+	collision.shape = shape
+	collision.position.y = 0.24
+	cover.add_child(collision)
+	add_child(cover)
+
+func _add_rock_cluster(pos: Vector3) -> void:
+	var rock_colors := [Color(0.31, 0.34, 0.32), Color(0.39, 0.38, 0.33), Color(0.25, 0.29, 0.28)]
+	for i in range(3):
+		var rock := SphereMesh.new()
+		var rock_scale := Vector3(randf_range(0.75, 1.35), randf_range(0.45, 0.8), randf_range(0.65, 1.15))
+		_add_part_at(self, rock, pos + Vector3(randf_range(-1.0, 1.0), rock_scale.y * 0.45, randf_range(-0.8, 0.8)), rock_scale, rock_colors[i])
 
 func _add_tree(pos: Vector3) -> void:
 	var trunk := CylinderMesh.new()
