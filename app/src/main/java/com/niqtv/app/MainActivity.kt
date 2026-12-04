@@ -6,6 +6,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -70,6 +73,40 @@ private fun saveChannels(context: Context, channels: List<Channel>) {
     context.getSharedPreferences("niqtv_library", Context.MODE_PRIVATE).edit().putString("items", array.toString()).apply()
 }
 
+private fun parseM3u(text: String): List<Channel> {
+    val result = mutableListOf<Channel>()
+    var pendingName: String? = null
+    var pendingGroup: String? = null
+    val tvgName = Regex("tvg-name=\"([^\"]*)\"")
+    val groupTitle = Regex("group-title=\"([^\"]*)\"")
+    text.lineSequence().forEach { raw ->
+        val line = raw.trim()
+        when {
+            line.startsWith("#EXTINF", ignoreCase = true) -> {
+                pendingName = line.substringAfterLast(",", "").trim().ifBlank {
+                    tvgName.find(line)?.groupValues?.getOrNull(1).orEmpty()
+                }
+                pendingGroup = groupTitle.find(line)?.groupValues?.getOrNull(1)
+            }
+            line.startsWith("#EXTGRP:", ignoreCase = true) -> pendingGroup = line.substringAfter(":").trim()
+            line.startsWith("#") || line.isBlank() -> Unit
+            validMediaUrl(line) && !pendingName.isNullOrBlank() -> {
+                val group = pendingGroup.orEmpty().lowercase()
+                val category = when {
+                    group.contains("sport") || group.contains("deport") -> "Deportes"
+                    group.contains("movie") || group.contains("pelicula") || group.contains("cine") -> "Películas"
+                    group.contains("series") -> "Series"
+                    else -> "TV en vivo"
+                }
+                result.add(Channel(name = pendingName!!, url = line, category = category))
+                pendingName = null
+                pendingGroup = null
+            }
+        }
+    }
+    return result.distinctBy { it.url }
+}
+
 private fun validMediaUrl(value: String): Boolean {
     val uri = runCatching { Uri.parse(value.trim()) }.getOrNull() ?: return false
     return (uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrBlank()
@@ -84,6 +121,21 @@ private fun NiqTVApp() {
     var search by remember { mutableStateOf("") }
     val channels = remember { mutableStateListOf<Channel>().apply { addAll(loadChannels(context)) } }
     val pages = listOf("Inicio", "TV en vivo", "Deportes", "Películas", "Series")
+    val playlistPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val playlistText = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("No se pudo leer el archivo")
+                val imported = parseM3u(playlistText)
+                val existingUrls = channels.map { it.url }.toSet()
+                val newItems = imported.filterNot { it.url in existingUrls }
+                channels.addAll(newItems)
+                Toast.makeText(context, "Importados: \${newItems.size} elementos", Toast.LENGTH_LONG).show()
+            }.onFailure {
+                Toast.makeText(context, "No se pudo importar la lista M3U", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     LaunchedEffect(channels.toList()) { saveChannels(context, channels.toList()) }
     BackHandler(enabled = playing != null) { playing = null }
 
@@ -104,6 +156,9 @@ private fun NiqTVApp() {
                     Text("NIQ", color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Black)
                     Text("TV", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { playlistPicker.launch(arrayOf("audio/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream")) }) {
+                        Icon(Icons.Default.PlaylistAdd, "Importar lista M3U", tint = Gold)
+                    }
                     IconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Agregar contenido", tint = Gold) }
                 }
                 if (playing != null) {
@@ -131,6 +186,7 @@ private fun NiqTVApp() {
                         }
                         item {
                             Text("Mi biblioteca: ${channels.size} elementos", color = Soft, fontSize = 13.sp)
+                            Text("Puedes importar una lista M3U desde el icono de lista de la parte superior.", color = Soft, fontSize = 11.sp)
                             OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("Agregar canal, película o serie")
                             }
