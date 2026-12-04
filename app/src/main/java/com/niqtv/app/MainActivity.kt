@@ -183,9 +183,37 @@ private fun NiqTVApp() {
                         items(catalog.filter { it.category == "TV en vivo" }) { entry ->
                             MediaRow(entry) { playing = entry }
                         }
+                        item { Text("Deportes", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                        val sports = catalog.filter { it.category == "Deportes" }
+                        if (sports.isEmpty()) {
+                            item {
+                                Text(
+                                    if (catalogLoading) "Buscando señales deportivas gratuitas..."
+                                    else "Todavía no hay una señal deportiva gratuita con reproducción directa y derechos confirmados para esta región.",
+                                    color = Soft,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        } else {
+                            items(sports) { entry -> MediaRow(entry) { playing = entry } }
+                        }
                         item { Text("Películas", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                         items(catalog.filter { it.category == "Películas" }) { entry ->
                             MediaRow(entry) { playing = entry }
+                        }
+                        item { Text("Series", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                        val series = catalog.filter { it.category == "Series" }
+                        if (series.isEmpty()) {
+                            item {
+                                Text(
+                                    if (catalogLoading) "Cargando series gratuitas..."
+                                    else "No hay series libres disponibles en este momento.",
+                                    color = Soft,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        } else {
+                            items(series) { entry -> MediaRow(entry) { playing = entry } }
                         }
                     }
                 } else {
