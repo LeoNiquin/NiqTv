@@ -35,6 +35,10 @@ func join_room(address: String) -> void:
 	is_host = false
 	status_changed.emit("Conectando a %s:%d..." % [address.strip_edges(), PORT])
 
+func start_offline_match() -> void:
+	close_room()
+	get_tree().change_scene_to_file("res://Main.tscn")
+
 func close_room() -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
