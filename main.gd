@@ -3,6 +3,8 @@ extends Node3D
 const BOT_COUNT := 6
 const PLAYER_SPEED := 7.0
 const BOT_SPEED := 2.1
+const CROUCH_SPEED := 3.2
+const JUMP_VELOCITY := 7.2
 
 var player: CharacterBody3D
 var camera: Camera3D
@@ -17,6 +19,10 @@ var bots: Array[CharacterBody3D] = []
 var touch_move := Vector2.ZERO
 var fire_requested := false
 var reload_requested := false
+var jump_requested := false
+var crouching := false
+var aiming := false
+var match_elapsed := 0.0
 var fire_cooldown := 0.0
 var bot_attack_accumulator := 0.0
 var hud: Label
@@ -493,6 +499,9 @@ func _build_hud() -> void:
 	_add_touch_button(root, "▶", Vector2(176, -128), Vector2(58, 58), "right")
 	_add_touch_button(root, "RECARGAR", Vector2(-140, -224), Vector2(112, 58), "reload")
 	_add_touch_button(root, "FIRE", Vector2(-140, -130), Vector2(112, 84), "fire")
+	_add_touch_button(root, "SALTAR", Vector2(-270, -130), Vector2(104, 58), "jump")
+	_add_touch_button(root, "APUNTAR", Vector2(-270, -198), Vector2(104, 58), "aim")
+	_add_touch_button(root, "AGACHAR", Vector2(-270, -266), Vector2(104, 58), "crouch")
 
 	var help := Label.new()
 	help.text = "Desliza el dedo sobre la pantalla para girar la cámara"
@@ -517,6 +526,14 @@ func _add_touch_button(root: Control, caption: String, offset: Vector2, dimensio
 		button.button_down.connect(func(): fire_requested = true)
 	elif action == "reload":
 		button.pressed.connect(_reload_weapon)
+	elif action == "jump":
+		button.pressed.connect(func(): jump_requested = true)
+	elif action == "aim":
+		button.button_down.connect(func(): aiming = true)
+		button.button_up.connect(func(): aiming = false)
+	elif action == "crouch":
+		button.button_down.connect(func(): crouching = true)
+		button.button_up.connect(func(): crouching = false)
 	else:
 		button.button_down.connect(func(): _set_touch_axis(action, true))
 		button.button_up.connect(func(): _set_touch_axis(action, false))
@@ -552,11 +569,16 @@ func _physics_process(delta: float) -> void:
 		player.velocity = Vector3.ZERO
 		_update_hud()
 		return
+	match_elapsed += delta
 	var keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var move := (keyboard + touch_move).limit_length()
 	var direction := (player.global_transform.basis * Vector3(move.x, 0, move.y)).normalized()
-	player.velocity.x = direction.x * PLAYER_SPEED
-	player.velocity.z = direction.z * PLAYER_SPEED
+	var movement_speed := CROUCH_SPEED if crouching else PLAYER_SPEED
+	player.velocity.x = direction.x * movement_speed
+	player.velocity.z = direction.z * movement_speed
+	if jump_requested and player.is_on_floor():
+		player.velocity.y = JUMP_VELOCITY
+	jump_requested = false
 	player.velocity.y -= 22.0 * delta
 	player.move_and_slide()
 	if move.length() > 0.12 and footstep_audio != null:
@@ -607,6 +629,8 @@ func _physics_process(delta: float) -> void:
 	if reload_requested:
 		reload_requested = false
 		_reload_weapon()
+	if camera != null:
+		camera.fov = lerpf(camera.fov, 54.0 if aiming else 76.0, delta * 8.0)
 	_update_hud()
 
 @rpc("any_peer", "call_remote", "unreliable")
