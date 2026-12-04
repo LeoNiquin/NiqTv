@@ -7,8 +7,8 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 config/description="Arena de supervivencia 3D para Android"
 
 [display]
-window/size/viewport_width=1280
-window/size/viewport_height=720
+window/size/viewport_width=720
+window/size/viewport_height=1280
 window/handheld/orientation=1
 window/stretch/mode="canvas_items"
 
