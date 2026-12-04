@@ -76,7 +76,7 @@ private fun seedOfficialChannels(context: Context): List<Channel> {
         Channel(name = "ATV", url = "https://www.atv.pe/envivo-atv/", category = "TV en vivo"),
         Channel(name = "ATV Sur", url = "https://www.atv.pe/ENVIVO-ATVSUR/", category = "TV en vivo"),
         Channel(name = "Willax", url = "https://willax.pe/en-vivo", category = "TV en vivo"),
-        Channel(name = "TV Perú Play", url = "https://www.tvperu.gob.pe/play", category = "TV en vivo")
+        // Add more channels only after confirming an official public live page.
     )
     val existing = loadChannels(context).toMutableList()
     val known = existing.map { it.url }.toSet()
