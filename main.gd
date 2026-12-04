@@ -499,9 +499,9 @@ func _build_hud() -> void:
 	_add_touch_button(root, "▶", Vector2(176, -128), Vector2(58, 58), "right")
 	_add_touch_button(root, "RECARGAR", Vector2(-140, -224), Vector2(112, 58), "reload")
 	_add_touch_button(root, "FIRE", Vector2(-140, -130), Vector2(112, 84), "fire")
-	_add_touch_button(root, "SALTAR", Vector2(-270, -130), Vector2(104, 58), "jump")
-	_add_touch_button(root, "APUNTAR", Vector2(-270, -198), Vector2(104, 58), "aim")
-	_add_touch_button(root, "AGACHAR", Vector2(-270, -266), Vector2(104, 58), "crouch")
+	_add_touch_button(root, "SALTAR", Vector2(250, -360), Vector2(104, 58), "jump")
+	_add_touch_button(root, "APUNTAR", Vector2(250, -292), Vector2(104, 58), "aim")
+	_add_touch_button(root, "AGACHAR", Vector2(250, -224), Vector2(104, 58), "crouch")
 
 	var help := Label.new()
 	help.text = "Desliza el dedo sobre la pantalla para girar la cámara"
