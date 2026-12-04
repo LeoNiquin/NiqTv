@@ -1,22 +1,24 @@
 # NIQ BATTLE
 
-Prototipo Android de arena de supervivencia 3D con menú de salas multijugador inicial.
+Prototipo Android de supervivencia 3D con salas ENet y sincronización inicial de avatares.
 
-## Funciones actuales
-- Arena 3D de práctica, personaje, bots, disparos, vida y munición.
-- Progreso de rangos local de práctica: Bronce, Plata, Oro, Platino, Diamante, Élite y Leyenda.
-- Lobby para crear una sala ENet o conectarse a la IP de un anfitrión.
-- El anfitrión puede ordenar el inicio de la escena de partida para los clientes conectados.
-- Límite inicial de 12 conexiones; puerto UDP 8910.
+## Incluye
+- Lobby para crear sala o unirse mediante IP del anfitrión.
+- Conexión ENet con límite inicial de 12 jugadores y puerto UDP 8910.
+- Avatares diferenciados por jugador.
+- El anfitrión retransmite posiciones y orientación para que los clientes vean el movimiento de los demás.
+- Arena de práctica y rangos locales Bronce, Plata, Oro, Platino, Diamante, Élite y Leyenda.
 
-## Probar con Godot
-1. Instala Godot 4.3 o superior.
-2. Importa el repositorio como proyecto Godot.
-3. Ejecuta el proyecto; abre el menú NIQ BATTLE.
-4. Para pruebas en una misma red, un jugador crea la sala y los demás escriben su IP local.
-5. Para conexiones desde internet, el anfitrión debe permitir/reenviar UDP 8910 en su router o usar un servidor público.
+## Probar
+1. Instala Godot 4.3 o superior e importa este repositorio.
+2. Ejecuta el proyecto en dos dispositivos o instancias.
+3. En uno pulsa CREAR SALA; en el otro introduce la IP del anfitrión y pulsa UNIRSE.
+4. El anfitrión pulsa INICIAR PARTIDA.
+5. Para jugar por internet, el anfitrión necesita permitir/reenviar UDP 8910 o usar un servidor público. En una misma red, usa la IP local.
 
-## Limitaciones importantes
-Esta es la primera base de salas y conexión ENet, no un multijugador competitivo terminado. Todavía falta sincronizar personajes, movimiento, disparos, daño, inventario y estado de la partida entre jugadores. No hay matchmaking público, cuentas en la nube ni ranking competitivo validado por servidor. Los puntos actuales son solo de práctica local. No compartas tu IP pública con desconocidos.
+## Estado real del multijugador
+Esta etapa sincroniza la aparición de jugadores y sus posiciones/orientación mediante el anfitrión. Es una prueba técnica inicial: el movimiento todavía se acepta desde el cliente y no tiene validación anti-trampas; disparos, impactos, vida, eliminaciones, botín, zona segura, matchmaking, cuentas y clasificación competitiva aún no están sincronizados ni implementados. Los rangos actuales son de práctica local.
 
-Juego original del género Battle Royale. NIQ BATTLE no utiliza recursos ni marcas de Free Fire.
+Siguiente trabajo: autoridad completa del servidor para movimiento y disparos, sincronización de daño/eliminaciones y pruebas de red. Para un servicio público estable se necesitará desplegar un servidor dedicado; GitHub aloja el código y compila la APK, pero no mantiene las partidas en vivo.
+
+NIQ BATTLE es un juego original del género Battle Royale y no utiliza recursos ni marcas de Free Fire.
