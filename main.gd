@@ -6,6 +6,9 @@ const BOT_SPEED := 2.1
 
 var player: CharacterBody3D
 var camera: Camera3D
+var network_players: Dictionary = {}
+var net_send_accumulator := 0.0
+const NET_SEND_INTERVAL := 0.05
 var health := 100
 var ammo := 30
 var eliminations := 0
@@ -22,6 +25,16 @@ func _ready() -> void:
 	_build_player()
 	_build_bots()
 	_build_hud()
+	if not multiplayer.peer_connected.is_connected(_on_network_peer_connected):
+		multiplayer.peer_connected.connect(_on_network_peer_connected)
+	if not multiplayer.peer_disconnected.is_connected(_on_network_peer_disconnected):
+		multiplayer.peer_disconnected.connect(_on_network_peer_disconnected)
+	if multiplayer.is_server():
+		_spawn_network_player.rpc(multiplayer.get_unique_id(), Vector3(0, 1, 0))
+		for peer_id in multiplayer.get_peers():
+			_spawn_network_player.rpc(peer_id, _spawn_position_for(peer_id))
+	else:
+		_request_player_list.rpc_id(1)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _build_world() -> void:
@@ -74,30 +87,63 @@ func _box(pos: Vector3, size: Vector3, color: Color, collision: bool) -> void:
 	add_child(body)
 
 func _build_player() -> void:
-	player = CharacterBody3D.new()
-	player.position = Vector3(0, 1, 0)
+	# Los avatares reales se crean al establecerse la sesión multijugador.
+	pass
+
+func _spawn_position_for(peer_id: int) -> Vector3:
+	var angle := float(peer_id) * 2.399
+	return Vector3(cos(angle) * 7.0, 1.0, sin(angle) * 7.0)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_player_list() -> void:
+	if not multiplayer.is_server():
+		return
+	var requester := multiplayer.get_remote_sender_id()
+	for peer_id in network_players.keys():
+		_spawn_network_player.rpc_id(requester, int(peer_id), network_players[peer_id].global_position)
+
+@rpc("authority", "call_local", "reliable")
+func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
+	if network_players.has(peer_id):
+		return
+	var avatar := CharacterBody3D.new()
+	avatar.name = "Player_%d" % peer_id
+	avatar.position = spawn_position
+	avatar.set_meta("peer_id", peer_id)
+	var mesh := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.48
 	capsule.height = 1.9
-	var visual := MeshInstance3D.new()
-	visual.mesh = capsule
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.9, 0.65, 0.12)
-	visual.material_override = mat
-	player.add_child(visual)
+	mesh.mesh = capsule
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.68, 0.12) if peer_id == 1 else Color(0.12, 0.62, 0.95)
+	mesh.material_override = material
+	avatar.add_child(mesh)
 	var collision := CollisionShape3D.new()
-	var cap_shape := CapsuleShape3D.new()
-	cap_shape.radius = 0.48
-	cap_shape.height = 1.9
-	collision.shape = cap_shape
-	player.add_child(collision)
-	add_child(player)
+	var capsule_shape := CapsuleShape3D.new()
+	capsule_shape.radius = 0.48
+	capsule_shape.height = 1.9
+	collision.shape = capsule_shape
+	avatar.add_child(collision)
+	add_child(avatar)
+	network_players[peer_id] = avatar
+	if peer_id == multiplayer.get_unique_id():
+		player = avatar
+		camera = Camera3D.new()
+		camera.position = Vector3(0, 5.5, 9.0)
+		camera.rotation_degrees = Vector3(-22, 0, 0)
+		camera.current = true
+		player.add_child(camera)
 
-	camera = Camera3D.new()
-	camera.position = Vector3(0, 5.5, 9.0)
-	camera.rotation_degrees = Vector3(-22, 0, 0)
-	camera.current = true
-	player.add_child(camera)
+func _on_network_peer_connected(peer_id: int) -> void:
+	if multiplayer.is_server():
+		_spawn_network_player.rpc(peer_id, _spawn_position_for(peer_id))
+
+func _on_network_peer_disconnected(peer_id: int) -> void:
+	if network_players.has(peer_id):
+		var avatar: Node = network_players[peer_id]
+		network_players.erase(peer_id)
+		avatar.queue_free()
 
 func _build_bots() -> void:
 	for i in range(BOT_COUNT):
@@ -202,32 +248,68 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var move := keyboard + touch_move
-	move = move.limit_length()
+	var move := (keyboard + touch_move).limit_length()
 	var direction := (player.global_transform.basis * Vector3(move.x, 0, move.y)).normalized()
 	player.velocity.x = direction.x * PLAYER_SPEED
 	player.velocity.z = direction.z * PLAYER_SPEED
 	player.velocity.y -= 22.0 * delta
 	player.move_and_slide()
 
-	for bot in bots:
-		if not is_instance_valid(bot):
-			continue
-		var to_player := player.global_position - bot.global_position
-		to_player.y = 0
-		if to_player.length() > 1.6:
-			var chase := to_player.normalized()
-			bot.velocity.x = chase.x * BOT_SPEED
-			bot.velocity.z = chase.z * BOT_SPEED
-			bot.velocity.y -= 22.0 * delta
-			bot.move_and_slide()
-		if to_player.length() < 2.0:
-			health = max(0, health - int(5 * delta))
+	# En esta fase los clientes envían su posición al anfitrión; el anfitrión
+	# la retransmite para que todos vean a los demás jugadores.
+	net_send_accumulator += delta
+	if net_send_accumulator >= NET_SEND_INTERVAL:
+		net_send_accumulator = 0.0
+		var my_id := multiplayer.get_unique_id()
+		if multiplayer.is_server():
+			_broadcast_player_state(my_id, player.global_position, player.rotation.y)
+		else:
+			_submit_player_state.rpc_id(1, player.global_position, player.rotation.y)
+
+	if multiplayer.is_server():
+		for bot in bots:
+			if not is_instance_valid(bot):
+				continue
+			var to_player := player.global_position - bot.global_position
+			to_player.y = 0
+			if to_player.length() > 1.6:
+				var chase := to_player.normalized()
+				bot.velocity.x = chase.x * BOT_SPEED
+				bot.velocity.z = chase.z * BOT_SPEED
+				bot.velocity.y -= 22.0 * delta
+				bot.move_and_slide()
+			if to_player.length() < 2.0:
+				health = max(0, health - int(5 * delta))
 
 	if fire_requested or Input.is_action_just_pressed("fire"):
 		fire_requested = false
 		_shoot()
 	_update_hud()
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _submit_player_state(position: Vector3, yaw: float) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if not network_players.has(sender):
+		return
+	var avatar: CharacterBody3D = network_players[sender]
+	avatar.global_position = position
+	avatar.rotation.y = yaw
+	_broadcast_player_state(sender, position, yaw)
+
+func _broadcast_player_state(peer_id: int, position: Vector3, yaw: float) -> void:
+	_apply_player_state.rpc(peer_id, position, yaw)
+
+@rpc("authority", "call_remote", "unreliable")
+func _apply_player_state(peer_id: int, position: Vector3, yaw: float) -> void:
+	if not network_players.has(peer_id):
+		return
+	if peer_id == multiplayer.get_unique_id():
+		return
+	var avatar: CharacterBody3D = network_players[peer_id]
+	avatar.global_position = avatar.global_position.lerp(position, 0.65)
+	avatar.rotation.y = yaw
 
 func _shoot() -> void:
 	if ammo <= 0:
