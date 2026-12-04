@@ -292,7 +292,7 @@ func _build_hud() -> void:
 func _add_touch_button(root: Control, caption: String, offset: Vector2, dimensions: Vector2, action: String) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if action != "fire" else Control.PRESET_BOTTOM_RIGHT)
+	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if action == "fire" or action == "reload" else Control.PRESET_BOTTOM_LEFT)
 	button.position = offset
 	button.size = dimensions
 	button.add_theme_font_size_override("font_size", 20)
@@ -418,8 +418,6 @@ func _shoot() -> void:
 	fire_cooldown = 0.22
 	if ammo <= 0:
 		status_label.text = "PULSA RECARGAR"
-		return
-		status_label.text = "SIN MUNICIÓN"
 		return
 	ammo -= 1
 	if shot_audio != null:
