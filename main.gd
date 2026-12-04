@@ -20,10 +20,18 @@ var hud: Label
 var health_bar: ProgressBar
 var ammo_label: Label
 var status_label: Label
+var shot_audio: AudioStreamPlayer
+var hit_audio: AudioStreamPlayer
 
 func _ready() -> void:
 	offline_mode = multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	_build_world()
+	shot_audio = AudioStreamPlayer.new()
+	shot_audio.stream = _make_sound(95.0, 0.16, true)
+	add_child(shot_audio)
+	hit_audio = AudioStreamPlayer.new()
+	hit_audio.stream = _make_sound(660.0, 0.22, false)
+	add_child(hit_audio)
 	if offline_mode:
 		_build_bots()
 		_spawn_network_player(multiplayer.get_unique_id(), Vector3(0, 1, 0))
@@ -40,6 +48,26 @@ func _ready() -> void:
 			multiplayer.peer_connected.connect(_on_network_peer_connected)
 		if not multiplayer.peer_disconnected.is_connected(_on_network_peer_disconnected):
 			multiplayer.peer_disconnected.connect(_on_network_peer_disconnected)
+
+func _make_sound(frequency: float, duration: float, noisy: bool) -> AudioStreamWAV:
+	var rate := 22050
+	var count := int(rate * duration)
+	var samples := PackedByteArray()
+	samples.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / float(rate)
+		var envelope := exp(-t * (17.0 if noisy else 8.0))
+		var wave := sin(TAU * frequency * t)
+		if noisy:
+			wave = wave * 0.45 + randf_range(-1.0, 1.0) * 0.55
+		var sample_value := int(clampf(wave * envelope, -1.0, 1.0) * 22000.0)
+		samples.encode_s16(i * 2, sample_value)
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.stereo = false
+	stream.data = samples
+	return stream
 
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
@@ -365,6 +393,8 @@ func _shoot() -> void:
 		status_label.text = "SIN MUNICIÓN"
 		return
 	ammo -= 1
+	if shot_audio != null:
+		shot_audio.play()
 	var from := camera.global_position
 	var to := from + (-camera.global_transform.basis.z * 70.0)
 	var query := PhysicsRayQueryParameters3D.create(from, to)
@@ -375,6 +405,8 @@ func _shoot() -> void:
 		bots.erase(target)
 		target.queue_free()
 		eliminations += 1
+		if hit_audio != null:
+			hit_audio.play()
 		RankSystem.add_practice_points(25)
 		status_label.text = "¡OBJETIVO ELIMINADO!"
 	else:
