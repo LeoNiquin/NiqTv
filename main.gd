@@ -244,6 +244,7 @@ func _shoot() -> void:
 		bots.erase(target)
 		target.queue_free()
 		eliminations += 1
+		RankSystem.add_practice_points(25)
 		status_label.text = "¡OBJETIVO ELIMINADO!"
 	else:
 		status_label.text = "DISPARO"
@@ -252,7 +253,7 @@ func _shoot() -> void:
 		ammo = 30
 
 func _update_hud() -> void:
-	hud.text = "SUPERVIVIENTES: %d     ELIMINACIONES: %d" % [bots.size() + 1, eliminations]
+	hud.text = "SUPERVIVIENTES: %d     ELIMINACIONES: %d\\nRANGO DE PRÁCTICA: %s" % [bots.size() + 1, eliminations, RankSystem.get_progress_text()]
 	health_bar.value = health
 	ammo_label.text = "MUNICIÓN  %02d" % ammo
 	if health <= 0:
