@@ -23,7 +23,8 @@ var status_label: Label
 func _ready() -> void:
 	_build_world()
 	_build_player()
-	_build_bots()
+	if multiplayer.is_server():
+		_build_bots()
 	_build_hud()
 	if not multiplayer.peer_connected.is_connected(_on_network_peer_connected):
 		multiplayer.peer_connected.connect(_on_network_peer_connected)
