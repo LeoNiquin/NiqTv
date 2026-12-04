@@ -117,7 +117,7 @@ func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
 	capsule.height = 1.9
 	mesh.mesh = capsule
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.68, 0.12) if peer_id == 1 else Color(0.12, 0.62, 0.95)
+	material.albedo_color = ProfileData.get_avatar_color() if peer_id == multiplayer.get_unique_id() else (Color(1.0, 0.68, 0.12) if peer_id == 1 else Color(0.12, 0.62, 0.95))
 	mesh.material_override = material
 	avatar.add_child(mesh)
 	var collision := CollisionShape3D.new()
