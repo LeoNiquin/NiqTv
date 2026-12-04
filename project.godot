@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="NIQ BATTLE"
-run/main_scene="res://Main.tscn"
+run/main_scene="res://Lobby.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/description="Arena de supervivencia 3D para Android"
 
@@ -14,6 +14,7 @@ window/stretch/mode="canvas_items"
 
 [autoload]
 RankSystem="*res://rank_system.gd"
+NetSession="*res://net_session.gd"
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
