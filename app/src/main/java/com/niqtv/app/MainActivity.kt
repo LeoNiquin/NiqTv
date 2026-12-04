@@ -57,7 +57,41 @@ private val builtInCatalog = listOf(
     MediaEntry("bbb", "Big Buck Bunny", "https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_720p_h264.mov", "Películas", "Cortometraje de animación de licencia abierta"),
     MediaEntry("sintel", "Sintel", "https://download.blender.org/durian/movies/sintel-2048-stereo.mp4", "Películas", "Película de animación de licencia abierta"),
     MediaEntry("tears-steel", "Tears of Steel", "https://download.blender.org/mango/tears_of_steel/ToS-1080p.mp4", "Películas", "Película de ciencia ficción de licencia abierta")
-)\n\n// Biblioteca abierta: películas, series clásicas y canales publicados como contenido libre.\n// La lista se consulta automáticamente; el usuario no tiene que importar nada.\nprivate const val OPEN_LIBRARY_M3U = "https://archivewatch.org/feeds/archivewatch.m3u"\n\nprivate fun parseOpenLibraryM3u(text: String): List<MediaEntry> {\n    val result = mutableListOf<MediaEntry>()\n    var name = ""\n    var group = ""\n    val groupRegex = Regex("group-title=\\\"([^\\\"]*)\\\"", RegexOption.IGNORE_CASE)\n    text.lineSequence().forEach { raw ->\n        val line = raw.trim()\n        when {\n            line.startsWith("#EXTINF", ignoreCase = true) -> {\n                name = line.substringAfterLast(",", "").trim().ifBlank { "Contenido gratuito" }\n                group = groupRegex.find(line)?.groupValues?.getOrNull(1).orEmpty().lowercase()\n            }\n            line.startsWith("#") || line.isBlank() -> Unit\n            line.startsWith("https://") && name.isNotBlank() -> {\n                val category = when {\n                    group.contains("sport") || group.contains("deport") -> "Deportes"\n                    group.contains("series") || group.contains("tv show") || group.contains("television") -> "Series"\n                    group.contains("live") || group.contains("channel") -> "TV en vivo"\n                    else -> "Películas"\n                }\n                result.add(MediaEntry("open-" + line.hashCode().toString(), name, line, category, "Biblioteca gratuita de dominio público o licencia abierta"))\n                name = ""\n                group = ""\n            }\n        }\n    }\n    return result.distinctBy { it.url }\n}\n
+)
+
+// Biblioteca abierta: películas, series clásicas y canales publicados como contenido libre.
+// La lista se consulta automáticamente; el usuario no tiene que importar nada.
+private const val OPEN_LIBRARY_M3U = "https://archivewatch.org/feeds/archivewatch.m3u"
+
+private fun parseOpenLibraryM3u(text: String): List<MediaEntry> {
+    val result = mutableListOf<MediaEntry>()
+    var name = ""
+    var group = ""
+    val groupRegex = Regex("group-title=\\\"([^\\\"]*)\\\"", RegexOption.IGNORE_CASE)
+    text.lineSequence().forEach { raw ->
+        val line = raw.trim()
+        when {
+            line.startsWith("#EXTINF", ignoreCase = true) -> {
+                name = line.substringAfterLast(",", "").trim().ifBlank { "Contenido gratuito" }
+                group = groupRegex.find(line)?.groupValues?.getOrNull(1).orEmpty().lowercase()
+            }
+            line.startsWith("#") || line.isBlank() -> Unit
+            line.startsWith("https://") && name.isNotBlank() -> {
+                val category = when {
+                    group.contains("sport") || group.contains("deport") -> "Deportes"
+                    group.contains("series") || group.contains("tv show") || group.contains("television") -> "Series"
+                    group.contains("live") || group.contains("channel") -> "TV en vivo"
+                    else -> "Películas"
+                }
+                result.add(MediaEntry("open-" + line.hashCode().toString(), name, line, category, "Biblioteca gratuita de dominio público o licencia abierta"))
+                name = ""
+                group = ""
+            }
+        }
+    }
+    return result.distinctBy { it.url }
+}
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,6 +105,15 @@ private fun NiqTVApp() {
     var page by remember { mutableStateOf("Inicio") }
     var playing by remember { mutableStateOf<MediaEntry?>(null) }
     var search by remember { mutableStateOf("") }
+    var remoteCatalog by remember { mutableStateOf<List<MediaEntry>>(emptyList()) }
+    var catalogLoading by remember { mutableStateOf(true) }
+    val catalog = remember(remoteCatalog) { (builtInCatalog + remoteCatalog).distinctBy { it.url } }
+    LaunchedEffect(Unit) {
+        remoteCatalog = withContext(Dispatchers.IO) {
+            runCatching { parseOpenLibraryM3u(URL(OPEN_LIBRARY_M3U).readText()) }.getOrDefault(emptyList())
+        }
+        catalogLoading = false
+    }
     val pages = listOf("Inicio", "TV en vivo", "Deportes", "Películas", "Series")
     BackHandler(enabled = playing != null) { playing = null }
 
@@ -161,8 +204,10 @@ private fun NiqTVApp() {
                         Spacer(Modifier.height(10.dp))
                         if (visible.isEmpty()) {
                             Text(
-                                if (page == "Series") "El catálogo de series se habilitará cuando tengamos un proveedor con derechos de reproducción."
-                                else "Estamos preparando contenido autorizado para esta sección.",
+                                if (catalogLoading) "Cargando catálogo gratuito..."
+                                else if (page == "Deportes") "Aún no hay una señal deportiva gratuita con reproducción directa y derechos confirmados para esta región."
+                                else if (page == "Series") "No hay episodios libres disponibles en este momento."
+                                else "No hay contenido disponible en esta sección por ahora.",
                                 color = Soft
                             )
                         } else {
