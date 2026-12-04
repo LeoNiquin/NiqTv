@@ -8,14 +8,19 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3.0
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Godot and export templates
+        uses: chickensoft-games/setup-godot@v1
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
       - name: Export Android APK
         run: |
           mkdir -p build
+          godot --headless --verbose --path . --editor --quit
           godot --headless --verbose --path . --export-debug "Android" build/niq-battle.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
