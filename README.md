@@ -3,6 +3,8 @@
 Prototipo Android de supervivencia 3D con salas ENet y sincronización inicial de avatares.
 
 ## Incluye
+- Creador inicial de personaje: nombre y selección de color guardados localmente en el dispositivo.
+- Botón de acceso con Google en la pantalla inicial; la autenticación real requiere configurar Firebase Authentication y OAuth para Android.
 - Lobby para crear sala o unirse mediante IP del anfitrión.
 - Conexión ENet con límite inicial de 12 jugadores y puerto UDP 8910.
 - Avatares diferenciados por jugador.
