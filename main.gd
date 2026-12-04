@@ -161,6 +161,74 @@ func _build_world() -> void:
 			_add_crate(Vector3(x, 0, z))
 	_add_container(Vector3(-15, 0, -13), Color(0.56, 0.20, 0.13))
 	_add_container(Vector3(17, 0, 14), Color(0.12, 0.30, 0.40))
+	# Reconocible roadside lighting and combat cover.
+	for z in [-40.0, -20.0, 20.0, 40.0]:
+		_add_streetlight(Vector3(-6.2, 0, z))
+		_add_streetlight(Vector3(6.2, 0, z))
+	_add_outpost(Vector3(-25, 0, 4), Color(0.78, 0.48, 0.16))
+	_add_outpost(Vector3(26, 0, -5), Color(0.20, 0.48, 0.62))
+	_add_barricade(Vector3(-9, 0, -9), 0.35)
+	_add_barricade(Vector3(10, 0, 10), -0.45)
+	_add_barricade(Vector3(-29, 0, 24), 0.15)
+	_add_barricade(Vector3(30, 0, -25), -0.2)
+	# Low perimeter markers make the playable area easier to read.
+	for x in [-48.0, 48.0]:
+		for z in range(-40, 41, 10):
+			_box(Vector3(x, 0.55, float(z)), Vector3(0.45, 1.1, 0.45), Color(0.78, 0.68, 0.42), true)
+
+func _add_streetlight(pos: Vector3) -> void:
+	_add_part_at(self, CylinderMesh.new(), pos + Vector3(0, 3.0, 0), Vector3(0.10, 3.0, 0.10), Color(0.16, 0.19, 0.22))
+	_box(pos + Vector3(0.65, 5.75, 0), Vector3(1.35, 0.12, 0.12), Color(0.16, 0.19, 0.22), false)
+	_add_part_at(self, SphereMesh.new(), pos + Vector3(1.25, 5.68, 0), Vector3(0.28, 0.18, 0.28), Color(1.0, 0.78, 0.38))
+	var lamp := OmniLight3D.new()
+	lamp.position = pos + Vector3(1.25, 5.45, 0)
+	lamp.light_color = Color(1.0, 0.72, 0.38)
+	lamp.light_energy = 0.75
+	lamp.omni_range = 9.0
+	add_child(lamp)
+
+func _add_outpost(pos: Vector3, accent_color: Color) -> void:
+	# Small guard post with a doorway, slit windows and a roof.
+	_box(pos + Vector3(0, 0.12, 0), Vector3(7.0, 0.24, 6.0), Color(0.24, 0.28, 0.29), true)
+	_box(pos + Vector3(-3.2, 1.55, 0), Vector3(0.6, 3.1, 6.0), Color(0.34, 0.37, 0.36), true)
+	_box(pos + Vector3(3.2, 1.55, 0), Vector3(0.6, 3.1, 6.0), Color(0.34, 0.37, 0.36), true)
+	_box(pos + Vector3(0, 1.55, 2.7), Vector3(5.8, 3.1, 0.6), Color(0.30, 0.34, 0.34), true)
+	_box(pos + Vector3(0, 3.18, 0), Vector3(7.4, 0.28, 6.4), Color(0.15, 0.19, 0.22), true)
+	_box(pos + Vector3(0, 2.72, -2.72), Vector3(2.0, 0.12, 0.12), accent_color, false)
+	_box(pos + Vector3(-1.25, 2.1, -2.72), Vector3(0.12, 0.8, 0.12), accent_color, false)
+	_box(pos + Vector3(1.25, 2.1, -2.72), Vector3(0.12, 0.8, 0.12), accent_color, false)
+	_box(pos + Vector3(0, 1.65, -2.72), Vector3(0.9, 0.08, 0.10), Color(0.08, 0.12, 0.14), false)
+
+func _add_barricade(pos: Vector3, angle: float) -> void:
+	var barrier := StaticBody3D.new()
+	barrier.position = pos
+	barrier.rotation.y = angle
+	var base := BoxMesh.new()
+	base.size = Vector3(3.4, 0.85, 0.72)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = base
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.42, 0.36, 0.25)
+	material.roughness = 1.0
+	mesh.material_override = material
+	barrier.add_child(mesh)
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(3.42, 0.14, 0.74)
+	stripe.mesh = stripe_mesh
+	stripe.position.y = 0.2
+	var stripe_material := StandardMaterial3D.new()
+	stripe_material.albedo_color = Color(0.95, 0.68, 0.16)
+	stripe_material.roughness = 0.9
+	stripe.material_override = stripe_material
+	barrier.add_child(stripe)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(3.4, 0.85, 0.72)
+	collision.shape = shape
+	barrier.add_child(collision)
+	add_child(barrier)
+
 
 func _add_tree(pos: Vector3) -> void:
 	var trunk := CylinderMesh.new()
