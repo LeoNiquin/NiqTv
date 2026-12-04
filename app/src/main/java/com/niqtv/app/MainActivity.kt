@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.URL
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -54,7 +57,7 @@ private val builtInCatalog = listOf(
     MediaEntry("bbb", "Big Buck Bunny", "https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_720p_h264.mov", "Películas", "Cortometraje de animación de licencia abierta"),
     MediaEntry("sintel", "Sintel", "https://download.blender.org/durian/movies/sintel-2048-stereo.mp4", "Películas", "Película de animación de licencia abierta"),
     MediaEntry("tears-steel", "Tears of Steel", "https://download.blender.org/mango/tears_of_steel/ToS-1080p.mp4", "Películas", "Película de ciencia ficción de licencia abierta")
-)
+)\n\n// Biblioteca abierta: películas, series clásicas y canales publicados como contenido libre.\n// La lista se consulta automáticamente; el usuario no tiene que importar nada.\nprivate const val OPEN_LIBRARY_M3U = "https://archivewatch.org/feeds/archivewatch.m3u"\n\nprivate fun parseOpenLibraryM3u(text: String): List<MediaEntry> {\n    val result = mutableListOf<MediaEntry>()\n    var name = ""\n    var group = ""\n    val groupRegex = Regex("group-title=\\\"([^\\\"]*)\\\"", RegexOption.IGNORE_CASE)\n    text.lineSequence().forEach { raw ->\n        val line = raw.trim()\n        when {\n            line.startsWith("#EXTINF", ignoreCase = true) -> {\n                name = line.substringAfterLast(",", "").trim().ifBlank { "Contenido gratuito" }\n                group = groupRegex.find(line)?.groupValues?.getOrNull(1).orEmpty().lowercase()\n            }\n            line.startsWith("#") || line.isBlank() -> Unit\n            line.startsWith("https://") && name.isNotBlank() -> {\n                val category = when {\n                    group.contains("sport") || group.contains("deport") -> "Deportes"\n                    group.contains("series") || group.contains("tv show") || group.contains("television") -> "Series"\n                    group.contains("live") || group.contains("channel") -> "TV en vivo"\n                    else -> "Películas"\n                }\n                result.add(MediaEntry("open-" + line.hashCode().toString(), name, line, category, "Biblioteca gratuita de dominio público o licencia abierta"))\n                name = ""\n                group = ""\n            }\n        }\n    }\n    return result.distinctBy { it.url }\n}\n
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,16 +128,16 @@ private fun NiqTVApp() {
                             }
                         }
                         item { Text("Canales en vivo", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-                        items(builtInCatalog.filter { it.category == "TV en vivo" }) { entry ->
+                        items(catalog.filter { it.category == "TV en vivo" }) { entry ->
                             MediaRow(entry) { playing = entry }
                         }
                         item { Text("Películas", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-                        items(builtInCatalog.filter { it.category == "Películas" }) { entry ->
+                        items(catalog.filter { it.category == "Películas" }) { entry ->
                             MediaRow(entry) { playing = entry }
                         }
                     }
                 } else {
-                    val visible = builtInCatalog.filter { entry ->
+                    val visible = catalog.filter { entry ->
                         val categoryMatches = when (page) {
                             "TV en vivo" -> entry.category == "TV en vivo"
                             "Películas" -> entry.category == "Películas"
