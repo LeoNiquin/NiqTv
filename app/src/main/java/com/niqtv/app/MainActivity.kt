@@ -110,7 +110,16 @@ private fun NiqTVApp() {
     val catalog = remember(remoteCatalog) { (builtInCatalog + remoteCatalog).distinctBy { it.url } }
     LaunchedEffect(Unit) {
         remoteCatalog = withContext(Dispatchers.IO) {
-            runCatching { parseOpenLibraryM3u(URL(OPEN_LIBRARY_M3U).readText()) }.getOrDefault(emptyList())
+            runCatching {
+                val connection = URL(OPEN_LIBRARY_M3U).openConnection().apply {
+                    connectTimeout = 8000
+                    readTimeout = 12000
+                    setRequestProperty("User-Agent", "NiqTV/1.0 (Android)")
+                }
+                connection.getInputStream().bufferedReader().use { reader ->
+                    parseOpenLibraryM3u(reader.readText())
+                }
+            }.getOrDefault(emptyList())
         }
         catalogLoading = false
     }
