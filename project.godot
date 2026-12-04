@@ -11,6 +11,7 @@ window/size/viewport_width=720
 window/size/viewport_height=1280
 window/handheld/orientation=1
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [autoload]
 RankSystem="*res://rank_system.gd"
