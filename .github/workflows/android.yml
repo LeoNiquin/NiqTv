@@ -51,6 +51,10 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --verbose --path . --editor --quit
+          echo 'Smoke test: launch lobby scene'
+          timeout 30s godot --headless --verbose --path . --quit-after 5
+          echo 'Smoke test: launch 3D match scene'
+          timeout 30s godot --headless --verbose --path . res://Main.tscn --quit-after 5
           godot --headless --verbose --path . --export-debug "Android" build/niq-battle.apk
           test -s build/niq-battle.apk
       - name: Upload APK
