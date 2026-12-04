@@ -216,8 +216,10 @@ func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
 	avatar.name = "Player_%d" % peer_id
 	avatar.position = spawn_position
 	avatar.set_meta("peer_id", peer_id)
-	var avatar_color: Color = ProfileData.get_avatar_color() if peer_id == multiplayer.get_unique_id() else (Color(1.0, 0.68, 0.12) if peer_id == 1 else Color(0.12, 0.62, 0.95))
-	_build_humanoid(avatar, avatar_color, "JUGADOR %d" % peer_id, false)
+	var is_local_player := peer_id == multiplayer.get_unique_id()
+	var avatar_color: Color = ProfileData.get_avatar_color() if is_local_player else (Color(1.0, 0.68, 0.12) if peer_id == 1 else Color(0.12, 0.62, 0.95))
+	var avatar_name := ProfileData.nickname if is_local_player else "JUGADOR %d" % peer_id
+	_build_humanoid(avatar, avatar_color, avatar_name, false)
 	var collision := CollisionShape3D.new()
 	var capsule_shape := CapsuleShape3D.new()
 	capsule_shape.radius = 0.48
@@ -331,6 +333,16 @@ func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enem
 	_add_part(actor, CylinderMesh.new(), Vector3(0.27, 0.0, -0.88), Vector3(0.055, 0.44, 0.055), dark)
 	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.20, -0.38), Vector3(0.11, 0.26, 0.13), dark)
 	_add_part(actor, BoxMesh.new(), Vector3(0, 0.48, -0.355), Vector3(0.11, 0.07, 0.035), accent)
+	if not enemy:
+		# Six selectable player colors also receive distinct helmet and shoulder details.
+		if uniform_color.r > 0.65:
+			_add_part(actor, BoxMesh.new(), Vector3(0, 1.27, 0), Vector3(0.20, 0.24, 0.18), accent)
+		elif uniform_color.g > 0.55:
+			_add_part(actor, SphereMesh.new(), Vector3(-0.43, 0.48, 0), Vector3(0.18, 0.18, 0.18), accent)
+		elif uniform_color.b > 0.55:
+			_add_part(actor, BoxMesh.new(), Vector3(0, 0.55, 0.26), Vector3(0.36, 0.18, 0.12), accent)
+		else:
+			_add_part(actor, BoxMesh.new(), Vector3(0.43, 0.48, 0), Vector3(0.16, 0.16, 0.30), accent)
 	if enemy:
 		# Different silhouettes and gear make enemy classes recognizable at a glance.
 		var shoulder_mark := StandardMaterial3D.new()
