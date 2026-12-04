@@ -26,6 +26,7 @@ var match_elapsed := 0.0
 var fire_cooldown := 0.0
 var bot_attack_accumulator := 0.0
 var hud: Label
+var timer_label: Label
 var health_bar: ProgressBar
 var ammo_label: Label
 var status_label: Label
@@ -459,6 +460,13 @@ func _build_hud() -> void:
 	title.add_theme_color_override("font_color", Color(1, 0.78, 0.16))
 	root.add_child(title)
 
+	timer_label = Label.new()
+	timer_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	timer_label.position = Vector2(-145, 68)
+	timer_label.add_theme_font_size_override("font_size", 21)
+	timer_label.add_theme_color_override("font_color", Color(1, 0.82, 0.28))
+	root.add_child(timer_label)
+
 	hud = Label.new()
 	hud.position = Vector2(20, 58)
 	hud.add_theme_font_size_override("font_size", 17)
@@ -502,9 +510,9 @@ func _build_hud() -> void:
 	_add_touch_button(root, "▶", Vector2(176, -128), Vector2(58, 58), "right")
 	_add_touch_button(root, "RECARGAR", Vector2(-140, -224), Vector2(112, 58), "reload")
 	_add_touch_button(root, "FIRE", Vector2(-140, -130), Vector2(112, 84), "fire")
-	_add_touch_button(root, "SALTAR", Vector2(250, -360), Vector2(104, 58), "jump")
-	_add_touch_button(root, "APUNTAR", Vector2(250, -292), Vector2(104, 58), "aim")
-	_add_touch_button(root, "AGACHAR", Vector2(250, -224), Vector2(104, 58), "crouch")
+	_add_touch_button(root, "SALTAR", Vector2(-270, -360), Vector2(104, 58), "jump")
+	_add_touch_button(root, "APUNTAR", Vector2(-270, -292), Vector2(104, 58), "aim")
+	_add_touch_button(root, "AGACHAR", Vector2(-270, -224), Vector2(104, 58), "crouch")
 
 	var help := Label.new()
 	help.text = "Desliza el dedo sobre la pantalla para girar la cámara"
@@ -519,7 +527,8 @@ func _build_hud() -> void:
 func _add_touch_button(root: Control, caption: String, offset: Vector2, dimensions: Vector2, action: String) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if action == "fire" or action == "reload" else Control.PRESET_BOTTOM_LEFT)
+	var movement_control := action in ["forward", "back", "left", "right"]
+	button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if movement_control else Control.PRESET_BOTTOM_RIGHT)
 	button.position = offset
 	button.size = dimensions
 	button.add_theme_font_size_override("font_size", 20)
@@ -558,7 +567,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and not OS.has_feature("mobile") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.rotate_y(-event.relative.x * 0.003)
 		if camera != null:
-			camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.003, deg_to_rad(-55), deg_to_rad(15))
+			camera_pitch = clampf(camera_pitch - event.relative.y * 0.003, deg_to_rad(-55), deg_to_rad(15))
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed and not OS.has_feature("mobile"):
@@ -706,6 +715,8 @@ func _shoot() -> void:
 func _update_hud() -> void:
 	hud.text = "SUPERVIVIENTES: %d     ELIMINACIONES: %d\nRANGO: %s" % [bots.size() + 1, eliminations, RankSystem.get_progress_text()]
 	health_bar.value = health
+	var total_seconds := int(match_elapsed)
+	timer_label.text = "%02d:%02d" % [total_seconds / 60, total_seconds % 60]
 	ammo_label.text = "MUNICIÓN  %02d" % ammo
 	if health <= 0:
 		status_label.text = "TE HAN ELIMINADO · REINICIA LA PARTIDA"
