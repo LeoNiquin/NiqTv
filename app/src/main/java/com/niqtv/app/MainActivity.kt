@@ -35,6 +35,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -64,6 +66,25 @@ private fun loadChannels(context: Context): List<Channel> = try {
         }
     }
 } catch (_: Exception) { emptyList() }
+
+private fun seedOfficialChannels(context: Context): List<Channel> {
+    val prefs = context.getSharedPreferences("niqtv_library", Context.MODE_PRIVATE)
+    if (prefs.getBoolean("official_channels_seeded", false)) return loadChannels(context)
+    val starter = listOf(
+        Channel(name = "Latina", url = "https://www.latina.pe/vivo/", category = "TV en vivo"),
+        Channel(name = "Panamericana TV", url = "https://m.panamericana.pe/tvenvivo", category = "TV en vivo"),
+        Channel(name = "ATV", url = "https://www.atv.pe/envivo-atv/", category = "TV en vivo"),
+        Channel(name = "ATV Sur", url = "https://www.atv.pe/ENVIVO-ATVSUR/", category = "TV en vivo"),
+        Channel(name = "Willax", url = "https://willax.pe/en-vivo", category = "TV en vivo"),
+        Channel(name = "TV Perú Play", url = "https://www.tvperu.gob.pe/play", category = "TV en vivo")
+    )
+    val existing = loadChannels(context).toMutableList()
+    val known = existing.map { it.url }.toSet()
+    existing.addAll(starter.filterNot { it.url in known })
+    saveChannels(context, existing)
+    prefs.edit().putBoolean("official_channels_seeded", true).apply()
+    return existing
+}
 
 private fun saveChannels(context: Context, channels: List<Channel>) {
     val array = JSONArray()
@@ -119,7 +140,7 @@ private fun NiqTVApp() {
     var playing by remember { mutableStateOf<Channel?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    val channels = remember { mutableStateListOf<Channel>().apply { addAll(loadChannels(context)) } }
+    val channels = remember { mutableStateListOf<Channel>().apply { addAll(seedOfficialChannels(context)) } }
     val pages = listOf("Inicio", "TV en vivo", "Deportes", "Películas", "Series")
     val playlistPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -254,34 +275,55 @@ private fun AddChannelDialog(onClose: () -> Unit, onSave: (String, String, Strin
     )
 }
 
+private fun isDirectMediaUrl(url: String): Boolean {
+    val path = Uri.parse(url).path.orEmpty().lowercase()
+    return path.endsWith(".m3u8") || path.endsWith(".mp4") || path.endsWith(".mpd") || path.endsWith(".m4v")
+}
+
 @Composable
 private fun PlayerPage(channel: Channel, onBack: () -> Unit) {
     val context = LocalContext.current
-    var playerError by remember(channel.url) { mutableStateOf<String?>(null) }
-    val player = remember(channel.url) {
-        ExoPlayer.Builder(context).build().apply {
-            addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    playerError = "No se pudo reproducir este enlace. Comprueba que siga activo y permita reproducción en aplicaciones."
-                }
-            })
-            setMediaItem(MediaItem.fromUri(Uri.parse(channel.url))); prepare(); playWhenReady = true
-        }
-    }
-    DisposableEffect(player) { onDispose { player.release() } }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Volver", tint = Gold) }
             Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
         }
-        AndroidView(factory = { ctx -> PlayerView(ctx).apply {
-            this.player = player
-            useController = true
-            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-        } }, update = { it.player = player },
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        Spacer(Modifier.height(12.dp))
-        if (playerError != null) Text(playerError!!, color = Color(0xFFFF8A80), fontSize = 13.sp)
-        else Text("Reproductor integrado NiqTV. La reproducción depende de que el proveedor permita el acceso al enlace.", color = Soft, fontSize = 12.sp)
+        if (isDirectMediaUrl(channel.url)) {
+            var playerError by remember(channel.url) { mutableStateOf<String?>(null) }
+            val player = remember(channel.url) {
+                ExoPlayer.Builder(context).build().apply {
+                    addListener(object : Player.Listener {
+                        override fun onPlayerError(error: PlaybackException) {
+                            playerError = "No se pudo reproducir este enlace. Comprueba que siga activo y permita reproducción en aplicaciones."
+                        }
+                    })
+                    setMediaItem(MediaItem.fromUri(Uri.parse(channel.url))); prepare(); playWhenReady = true
+                }
+            }
+            DisposableEffect(player) { onDispose { player.release() } }
+            AndroidView(factory = { ctx -> PlayerView(ctx).apply {
+                this.player = player
+                useController = true
+                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            } }, update = { it.player = player },
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            Spacer(Modifier.height(12.dp))
+            if (playerError != null) Text(playerError!!, color = Color(0xFFFF8A80), fontSize = 13.sp)
+            else Text("Reproductor integrado NiqTV.", color = Soft, fontSize = 12.sp)
+        } else {
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        webViewClient = WebViewClient()
+                        loadUrl(channel.url)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
+            Text("Señal oficial abierta en el visor integrado de NiqTV. La disponibilidad depende del canal.", color = Soft, fontSize = 12.sp)
+        }
     }
 }
