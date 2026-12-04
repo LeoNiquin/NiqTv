@@ -219,10 +219,10 @@ private fun PlayerPage(channel: Channel, onBack: () -> Unit) {
             Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
         }
         AndroidView(factory = { ctx -> PlayerView(ctx).apply {
-            player = this@apply.player
+            this.player = player
             useController = true
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-        }.also { it.player = player }, update = { it.player = player },
+        } }, update = { it.player = player },
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Spacer(Modifier.height(12.dp))
         if (playerError != null) Text(playerError!!, color = Color(0xFFFF8A80), fontSize = 13.sp)
