@@ -22,7 +22,7 @@ th,td{border-right:1px solid #3a444b;border-bottom:1px solid #3a444b;padding:10p
 th{background:linear-gradient(180deg,#47525a,#293238);color:var(--yellow);font-weight:900;position:sticky;top:0;z-index:2}
 th:first-child,td.name{position:sticky;left:0;z-index:1;text-align:left;min-width:145px;background:#20282d}
 th:first-child{z-index:3;background:linear-gradient(180deg,#4b565e,#303a40)}
-td.name{font-weight:800;color:#fff}td.mark{background:linear-gradient(145deg,#252e33,#161c20);min-width:42px}
+td.name{font-weight:800;color:#fff;cursor:pointer}.name:active{color:var(--yellow)}td.mark{background:linear-gradient(145deg,#252e33,#161c20);min-width:42px}
 td.total{font-weight:950;color:var(--yellow);background:linear-gradient(145deg,#3b3216,#211d12);font-size:14px}
 .status{color:var(--green);font-size:12px}.error{color:#ff8c82}
 .summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
@@ -38,7 +38,7 @@ td.total{font-weight:950;color:var(--yellow);background:linear-gradient(145deg,#
 <section id="auth" class="panel"><h2>🔐 Iniciar sesión</h2><label>USUARIO</label><input id="username" autocomplete="username" placeholder="Tu usuario"><label>CONTRASEÑA</label><input id="password" type="password" autocomplete="current-password" placeholder="Tu contraseña"><div class="row"><button onclick="login()">Ingresar</button><button class="secondary" onclick="register()">Crear cuenta</button></div><p id="authMsg" class="muted">Crea tu cuenta o ingresa con tus datos.</p></section>
 <section id="app" class="hidden">
 <div class="panel no-print"><div class="row" style="justify-content:space-between;align-items:center"><div><h2>📋 Control de tareos</h2><span id="syncStatus" class="status">Preparando conexión…</span></div><button class="secondary" onclick="logout()">Salir</button></div><div class="row"><button onclick="refreshData()">⟳ Actualizar</button><button class="secondary" onclick="exportExcel()">⇩ Exportar Excel</button><button class="secondary" onclick="window.print()">▣ Guardar PDF</button><button class="secondary" id="soundToggle" onclick="toggleSound()">🔊 Sonidos: activados</button></div><div class="row"><div style="flex:2;min-width:180px"><label>BUSCAR TRABAJADOR</label><input id="search" placeholder="Escribe un nombre…" oninput="render()"></div><div style="flex:1;min-width:140px"><label>CONTRATA / GRUPO</label><select id="groupFilter" onchange="render()"><option value="">Todos los grupos</option></select></div></div><div class="row"><div style="flex:1;min-width:130px"><label>DESDE</label><input type="date" id="fromDate" onchange="render()"></div><div style="flex:1;min-width:130px"><label>HASTA</label><input type="date" id="toDate" onchange="render()"></div></div></div>
-<div id="summary" class="panel"></div><div id="results"></div><p class="muted no-print">Esta aplicación no permite registrar, editar ni cerrar tareos. Si no hay internet, muestra la última información sincronizada en este dispositivo.</p>
+<div id="summary" class="panel"></div><div id="results"></div><section id="workerModal" class="panel hidden" style="position:fixed;z-index:20;inset:5% 4%;overflow:auto;max-width:620px;margin:auto;border:2px solid var(--yellow);box-shadow:0 20px 60px #000e"><div class="row" style="justify-content:space-between;align-items:center"><h2 id="workerTitle">Ficha del trabajador</h2><button class="secondary" onclick="closeWorker()">Cerrar ✕</button></div><div id="workerDetails"></div><div class="row"><button onclick="repeatWorkerSpeech()">↻ Repetir lectura</button><button class="secondary" onclick="stopWorkerSpeech()">■ Detener voz</button></div><p id="voiceStatus" class="muted">La ficha se leerá automáticamente al abrirla.</p></section><p class="muted no-print">Esta aplicación no permite registrar, editar ni cerrar tareos. Si no hay internet, muestra la última información sincronizada en este dispositivo.</p>
 </section></main>
 <script>
 const SUPABASE_URL="https://chsnjvcrcicqjgmwodhr.supabase.co";
@@ -73,12 +73,49 @@ function render(){
   const rows=records.filter(a=>String(a.workerId||a.worker_id||a.worker||'')===String(w.id));
   let tasks=0;const cells=dates.map(d=>{const m=markFor(rows,d);if(m==='II')tasks+=2;else if(m==='I')tasks++;else if(m==='½')tasks+=.5;return '<td class="mark">'+(m||'—')+'</td>'}).join('');
   grand+=tasks;if(rows.length)withTareo++;
-  return '<tr><td class="name">'+esc(w.name||'Trabajador')+'</td>'+cells+'<td class="total">'+fmt(tasks)+'</td></tr>';
+  return '<tr><td class="name" onclick="openWorker('+esc(JSON.stringify(String(w.id)))+')" title="Abrir ficha y escuchar">'+esc(w.name||'Trabajador')+'　🔊</td>'+cells+'<td class="total">'+fmt(tasks)+'</td></tr>';
  }).join('');
  const headers=dates.map(d=>'<th>'+esc(d.slice(8,10)+'/'+d.slice(5,7))+'</th>').join('');
  $('summary').innerHTML='<h2>📊 Resumen del periodo</h2><div class="summary-grid"><div class="summary-tile">Trabajadores<b>'+allWorkers.length+'</b></div><div class="summary-tile">Con tareo<b>'+withTareo+'</b></div><div class="summary-tile">Total de tareas<b>'+fmt(grand)+'</b></div></div><div class="muted" style="margin-top:10px">Fechas mostradas: '+(dates[0]||'—')+' a '+(dates[dates.length-1]||'—')+'</div><div class="legend"><span><b style="color:var(--yellow)">I</b> = Día</span><span><b style="color:var(--yellow)">II</b> = Día + dobla</span><span><b style="color:var(--yellow)">½</b> = Media tarea</span><span>— = Sin registro</span></div>';
  $('results').innerHTML=allWorkers.length?'<div class="panel"><div class="table-title"><h2>📅 Planilla de tareos</h2><span class="muted">'+dates.length+' días</span></div><div class="tablewrap"><table><thead><tr><th>TRABAJADOR</th>'+headers+'<th>TOTAL</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div><p class="muted">Desliza la planilla hacia los lados para ver todas las fechas.</p></div>':'<div class="panel muted">No hay trabajadores para los filtros seleccionados.</div>';
 }
+
+let currentWorkerSpeech='';
+function speechTextForWorker(workerId){
+ const w=snapshot.workers.find(x=>String(x.id)===String(workerId));if(!w)return null;
+ const records=snapshot.attendance.filter(a=>String(a.workerId||a.worker_id||a.worker||'')===String(w.id)&&dateOK(a.date||''));
+ const dates=[...new Set(records.map(a=>a.date).filter(Boolean))].sort();
+ let full=0,doubles=0,halves=0,worked=0;
+ dates.forEach(d=>{const m=markFor(records,d);if(m){worked++;if(m==='II'){full+=2;doubles++}else if(m==='I')full++;else if(m==='½'){full+=.5;halves++}}});
+ const total=fmt(full),from=dates[0]?new Date(dates[0]+'T12:00:00').toLocaleDateString('es-PE',{day:'numeric',month:'long'}):'el inicio del periodo',to=dates.length?new Date(dates[dates.length-1]+'T12:00:00').toLocaleDateString('es-PE',{day:'numeric',month:'long'}):'el final del periodo';
+ const name=w.name||'El trabajador';
+ return {name,total,worked,doubles,halves,from,to,records,dates,text:name+' tiene '+total+' tareas desde '+from+' hasta '+to+'. Trabajó '+worked+' días, realizó '+doubles+' dobles y '+halves+' medias tareas.'};
+}
+function openWorker(workerId){
+ const d=speechTextForWorker(workerId);if(!d)return;
+ currentWorkerSpeech=d.text;
+ $('workerTitle').textContent=d.name;
+ $('workerDetails').innerHTML='<div class="summary-grid"><div class="summary-tile">Total de tareas<b>'+d.total+'</b></div><div class="summary-tile">Días trabajados<b>'+d.worked+'</b></div><div class="summary-tile">Dobles / medias<b>'+d.doubles+' / '+d.halves+'</b></div></div><p class="muted" style="margin-top:12px">Periodo: '+esc(d.from)+' al '+esc(d.to)+'</p>';
+ $('workerModal').classList.remove('hidden');
+ speakWorker(currentWorkerSpeech);
+}
+function closeWorker(){stopWorkerSpeech();$('workerModal').classList.add('hidden')}
+function speakWorker(text){
+ if(!text)return;
+ try{
+  if(window.Android&&typeof Android.speak==='function'){Android.speak(text);$('voiceStatus').textContent='Leyendo ficha en voz alta…';return}
+  if('speechSynthesis'in window&&'SpeechSynthesisUtterance'in window){
+   window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-PE';u.rate=.94;u.pitch=.92;
+   const voices=window.speechSynthesis.getVoices();const spanish=voices.filter(v=>/^es(-|_)/i.test(v.lang));const male=spanish.find(v=>/male|mascul|jorge|pablo|miguel|diego|raul|enrique/i.test(v.name));if(male)u.voice=male;else if(spanish.length)u.voice=spanish[0];
+   u.onstart=()=>$('voiceStatus').textContent='Leyendo ficha en voz alta…';u.onend=()=>$('voiceStatus').textContent='Lectura terminada.';u.onerror=()=>$('voiceStatus').textContent='No se pudo reproducir la voz en este dispositivo.';
+   window.speechSynthesis.speak(u);return;
+  }
+  $('voiceStatus').textContent='La voz no está disponible en este dispositivo. Revisa el motor de texto a voz de Android.';
+ }catch(e){$('voiceStatus').textContent='No se pudo iniciar la lectura.'}
+}
+function repeatWorkerSpeech(){speakWorker(currentWorkerSpeech)}
+function stopWorkerSpeech(){try{if(window.Android&&typeof Android.stopSpeech==='function')Android.stopSpeech();if('speechSynthesis'in window)window.speechSynthesis.cancel();$('voiceStatus').textContent='Lectura detenida.'}catch(e){}}
+
 function exportExcel(){const records=snapshot.attendance.filter(a=>dateOK(a.date||''));const dates=[...new Set(records.map(a=>a.date).filter(Boolean))].sort();const rows=[['TRABAJADOR',...dates,'TOTAL TAREAS']];const term=$('search').value.toLowerCase(),group=$('groupFilter').value;for(const w of snapshot.workers.filter(w=>(w.name||'').toLowerCase().includes(term)&&(!group||String(w.groupId||w.group_id||w.group||'')===group))){const mine=records.filter(a=>String(a.workerId||a.worker_id||a.worker||'')===String(w.id));let t=0;const cells=dates.map(d=>{const m=markFor(mine,d);if(m==='II')t+=2;else if(m==='I')t++;else if(m==='½')t+=.5;return m||'—'});rows.push([w.name||'',...cells,fmt(t)])}const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const b=btoa(unescape(encodeURIComponent(csv)));if(window.Android&&Android.saveFile)Android.saveFile('Planilla-tareos.csv','text/csv;charset=utf-8',b);else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='Planilla-tareos.csv';a.click()}}
 client.auth.getSession().then(({data})=>{if(data.session)enterApp()});
 client.channel('tareo-live').on('postgres_changes',{event:'*',schema:'public',table:'tareo_publicado',filter:'id=eq.1'},()=>refreshData()).subscribe();
