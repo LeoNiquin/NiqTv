@@ -16,3 +16,16 @@ create policy "Only admin can publish tareos"
   using ((auth.jwt() ->> 'email') = 'admin@controltrabajadores.app')
   with check ((auth.jwt() ->> 'email') = 'admin@controltrabajadores.app');
 grant select, insert, update, delete on public.tareo_publicado to authenticated;
+
+-- Habilitar actualizaciones en tiempo real para la app de consulta.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'tareo_publicado'
+  ) then
+    alter publication supabase_realtime add table public.tareo_publicado;
+  end if;
+end $$;
