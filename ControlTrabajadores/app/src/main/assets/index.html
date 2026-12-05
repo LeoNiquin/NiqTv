@@ -140,20 +140,26 @@ function removeWorkConfirmed(worker,key,date,alsoDobla){db.attendance=db.attenda
 let daysWorkerFilter='';
 function selectDaysWorker(workerId){daysWorkerFilter=workerId||'';renderWorkdays()}
 function renderWorkdays(){
+ const allRecords=periodAttendance();
  const choices=$('daysWorkerChoices');
+ const archivedWorkers=db.workerClosures.map(c=>c.worker).filter(Boolean);
+ const peopleMap=new Map();
+ [...db.workers,...archivedWorkers].forEach(w=>{if(w&&w.id)peopleMap.set(w.id,w)});
+ const allPeople=[...peopleMap.values()];
  if(choices){
-  const valid=db.workers.some(w=>w.id===daysWorkerFilter);
+  const valid=allPeople.some(w=>w.id===daysWorkerFilter);
   if(!valid)daysWorkerFilter='';
-  choices.innerHTML='<button type="button" class="smallbtn '+(!daysWorkerFilter?'on':'')+'" onclick="selectDaysWorker(\'\')">Todos</button>'+db.workers.map(w=>'<button type="button" class="smallbtn '+(daysWorkerFilter===w.id?'on':'')+'" onclick="selectDaysWorker(\''+w.id+'\')">'+esc(w.name)+'</button>').join('');
+  choices.innerHTML='<button type="button" class="smallbtn '+(!daysWorkerFilter?'on':'')+'" onclick="selectDaysWorker(\'\')">Todos</button>'+allPeople.map(w=>'<button type="button" class="smallbtn '+(daysWorkerFilter===w.id?'on':'')+'" onclick="selectDaysWorker(\''+w.id+'\')">'+esc(w.name)+(w.tallyClosed?' · Cerrado':'')+'</button>').join('');
  }
  const chosen=daysWorkerFilter,from=$('daysFrom').value,to=$('daysTo').value;
- const people=db.workers.filter(w=>!chosen||w.id===chosen);
+ const people=allPeople.filter(w=>!chosen||w.id===chosen).filter(w=>allRecords.some(a=>a.worker===w.id&&(!from||a.date>=from)&&(!to||a.date<=to)));
  $('daysSummary').innerHTML=people.map((w,index)=>{
-  const rows=periodAttendance().filter(a=>a.worker===w.id&&(!from||a.date>=from)&&(!to||a.date<=to)).sort((a,b)=>a.date.localeCompare(b.date));
+  const rows=allRecords.filter(a=>a.worker===w.id&&(!from||a.date>=from)&&(!to||a.date<=to)).sort((a,b)=>a.date.localeCompare(b.date));
   const dates=[...new Set(rows.map(a=>a.date))];
   const day=rows.filter(a=>String(a.shift).toLowerCase()==='día').length;
   const dobla=rows.filter(a=>String(a.shift).toLowerCase()==='dobla').length;
-  const half=rows.filter(a=>String(a.shift).toLowerCase()==='media tarea').length,units=attendanceUnits(rows),earned=attendanceEarnings(rows,w);
+  const half=rows.filter(a=>String(a.shift).toLowerCase()==='media tarea').length;
+  const units=attendanceUnits(rows),totalTasks=day+dobla+(half*.5);
   const detail=dates.length?(()=>{
    const startDate=new Date((from||dates[0])+'T12:00:00'),endDate=new Date((to||dates[dates.length-1])+'T12:00:00');
    startDate.setDate(startDate.getDate()-((startDate.getDay()+6)%7));
@@ -162,12 +168,12 @@ function renderWorkdays(){
    for(let d=new Date(startDate);d<=endDate;d.setDate(d.getDate()+1)){
     const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
     const shifts=rows.filter(a=>a.date===key).map(a=>String(a.shift).toUpperCase());
-    out+='<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>'+d.toLocaleDateString('es-PE',{weekday:'long',day:'2-digit',month:'2-digit'})+'</span><b>'+(shifts.length?shifts.join(' + ')+' · '+(shifts.includes('MEDIA TAREA')?'0.5 día':'1 día'):'—')+'</b></div>';
+    out+='<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>'+d.toLocaleDateString('es-PE',{weekday:'long',day:'2-digit',month:'2-digit'})+'</span><b>'+(shifts.length?shifts.join(' + ')+' · '+(shifts.includes('MEDIA TAREA')?'½ tarea':'1 tarea'+(shifts.includes('DOBLA')?' + 1 DOBLA':'')):'—')+'</b></div>';
    }
    return out;
-  })():'<div class="muted">Sin días trabajados en este período.</div>';
-  return '<div class="card"><div class="row"><div class="name">'+esc(w.name)+'</div><span class="pill">Trabajador '+(chosen?'seleccionado':(index+1)+' de '+people.length)+'</span></div><div class="grid2" style="margin-top:10px"><div><div class="muted">Primer día</div><b>'+(dates[0]||'—')+'</b></div><div><div class="muted">Último día</div><b>'+(dates[dates.length-1]||'—')+'</b></div><div><div class="muted">Días trabajados</div><b>'+dates.length+'</b></div><div><div class="muted">DÍA / DOBLA</div><b>'+day+' / '+dobla+'</b></div></div><div class="line"></div><div class="row"><b>Total de tareas</b><span class="total">'+(day+dobla+half)+'</span></div><div class="row"><b>Equivalente de días</b><b>'+units.toFixed(2)+'</b></div><div class="line"></div><b>Detalle diario de '+esc(w.name)+'</b>'+detail+'</div>';
- }).join('')||'<div class="empty">Agrega trabajadores para ver sus días trabajados.</div>';
+  })():'<div class="muted">Sin tareas registradas en este rango de fechas.</div>';
+  return '<div class="card"><div class="row"><div class="name">'+esc(w.name)+'</div><span class="pill">'+(w.tallyClosed?'TAREO CERRADO':'REGISTRO')+'</span></div><div class="grid2" style="margin-top:10px"><div><div class="muted">Primer día</div><b>'+(dates[0]||'—')+'</b></div><div><div class="muted">Último día</div><b>'+(dates[dates.length-1]||'—')+'</b></div><div><div class="muted">Fechas trabajadas</div><b>'+dates.length+'</b></div><div><div class="muted">DÍA / DOBLA / MEDIA</div><b>'+day+' / '+dobla+' / '+half+'</b></div></div><div class="line"></div><div class="row"><b>Total de tareas</b><span class="total">'+formatAttendanceUnits(totalTasks)+'</span></div><div class="row"><b>Equivalente de días</b><b>'+formatAttendanceUnits(units)+'</b></div><div class="line"></div><b>Detalle diario de '+esc(w.name)+'</b>'+detail+'</div>';
+ }).join('')||'<div class="empty">No hay tareas registradas en el rango de fechas seleccionado.</div>';
 }
 function renderWorkTaskButtons(){
  const selector=$('workGroup');
