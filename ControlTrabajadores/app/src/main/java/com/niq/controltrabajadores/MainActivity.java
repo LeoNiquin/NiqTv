@@ -13,6 +13,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.graphics.Color;
 import android.widget.Toast;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.util.Base64;
 import android.print.PrintManager;
 import android.print.PrintDocumentAdapter;
@@ -21,8 +23,12 @@ import java.io.OutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
   private WebView webView;
+  private TextToSpeech textToSpeech;
+  private boolean pageLoaded = false;
+  private boolean voiceReady = false;
+  private boolean welcomeSpoken = false;
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -35,9 +41,40 @@ public class MainActivity extends Activity {
     settings.setDomStorageEnabled(true);
     settings.setAllowFileAccess(true);
     webView.addJavascriptInterface(new PhoneFiles(), "Android");
-    webView.setWebViewClient(new WebViewClient());
+    textToSpeech = new TextToSpeech(this, this);
+    webView.setWebViewClient(new WebViewClient() {
+      @Override public void onPageFinished(WebView view, String url) {
+        super.onPageFinished(view, url);
+        pageLoaded = true;
+        speakWelcomeIfReady();
+      }
+    });
     webView.loadUrl("file:///android_asset/index.html");
     setContentView(webView);
+  }
+
+  @Override public void onInit(int status) {
+    if (status == TextToSpeech.SUCCESS && textToSpeech != null) {
+      int result = textToSpeech.setLanguage(new Locale("es", "PE"));
+      if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+        textToSpeech.setLanguage(new Locale("es", "ES"));
+      }
+      textToSpeech.setSpeechRate(0.92f);
+      voiceReady = true;
+      speakWelcomeIfReady();
+    }
+  }
+
+  private void speakWelcomeIfReady() {
+    if (!pageLoaded || !voiceReady || welcomeSpoken || isFinishing()) return;
+    welcomeSpoken = true;
+    if (Build.VERSION.SDK_INT >= 21) {
+      textToSpeech.speak("Bienvenido a la aplicación de tu servidor Leo Niquin",
+          TextToSpeech.QUEUE_FLUSH, null, "welcome_message");
+    } else {
+      textToSpeech.speak("Bienvenido a la aplicación de tu servidor Leo Niquin",
+          TextToSpeech.QUEUE_FLUSH, null);
+    }
   }
 
   private class PhoneFiles {
@@ -89,6 +126,15 @@ public class MainActivity extends Activity {
         }
       });
     }
+  }
+
+  @Override protected void onDestroy() {
+    if (textToSpeech != null) {
+      textToSpeech.stop();
+      textToSpeech.shutdown();
+      textToSpeech = null;
+    }
+    super.onDestroy();
   }
 
   @Override public void onBackPressed() {
