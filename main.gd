@@ -47,16 +47,49 @@ var recoil_amount := 0.0
 var minimap_panel: Panel
 var minimap_player_marker: ColorRect
 var minimap_bot_markers: Array[ColorRect] = []
+var startup_diagnostic: Label
+var startup_diagnostic_layer: CanvasLayer
+
+func _show_startup_stage(message: String) -> void:
+	if startup_diagnostic == null:
+		startup_diagnostic_layer = CanvasLayer.new()
+		startup_diagnostic_layer.layer = 100
+		startup_diagnostic = Label.new()
+		startup_diagnostic.position = Vector2(18, 150)
+		startup_diagnostic.size = Vector2(680, 120)
+		startup_diagnostic.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		startup_diagnostic.add_theme_font_size_override("font_size", 22)
+		startup_diagnostic.add_theme_color_override("font_color", Color(1.0, 0.82, 0.22))
+		startup_diagnostic.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
+		startup_diagnostic.add_theme_constant_override("shadow_offset_x", 2)
+		startup_diagnostic.add_theme_constant_override("shadow_offset_y", 2)
+		startup_diagnostic_layer.add_child(startup_diagnostic)
+		add_child(startup_diagnostic_layer)
+	startup_diagnostic.text = "NIQ BATTLE · DIAGNÓSTICO\\n" + message
+	startup_diagnostic.show()
+
 
 func _ready() -> void:
+	_show_startup_stage("1/6 · Iniciando motor y cámara")
+	# Crear una cámara independiente antes de cargar geometría: permite ver
+	# el escenario incluso si falla la creación del avatar.
+	var boot_camera := Camera3D.new()
+	boot_camera.name = "BootDiagnosticCamera"
+	boot_camera.position = Vector3(0, 12, 18)
+	boot_camera.look_at(Vector3.ZERO, Vector3.UP)
+	boot_camera.fov = 76.0
+	boot_camera.far = 220.0
+	add_child(boot_camera)
+	boot_camera.make_current()
 	# Android ya administra el modo inmersivo; cambiar el modo de ventana
 	# desde el juego puede dejar una superficie negra en algunos dispositivos.
 	if not OS.has_feature("mobile"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	# A partida de práctica cierra la sala online y deja el peer en null.
-	# Sin peer también estamos en modo offline: hay que crear jugador local y bots.
+	_show_startup_stage("2/6 · Preparando partida")
 	offline_mode = multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	_show_startup_stage("3/6 · Construyendo mapa 3D")
 	_build_world()
+	_show_startup_stage("4/6 · Cargando armas y objetos")
 	_build_pickups()
 	shot_audio = AudioStreamPlayer.new()
 	shot_audio.stream = _make_sound(95.0, 0.16, true)
@@ -76,6 +109,7 @@ func _ready() -> void:
 	pickup_audio.stream = _make_sound(880.0, 0.20, false)
 	pickup_audio.volume_db = -7.0
 	add_child(pickup_audio)
+	_show_startup_stage("5/6 · Creando personajes y enemigos")
 	if offline_mode:
 		_build_bots()
 		_spawn_network_player(multiplayer.get_unique_id(), Vector3(0, 1, 0))
@@ -86,9 +120,14 @@ func _ready() -> void:
 			_spawn_network_player.rpc(peer_id, _spawn_position_for(peer_id))
 	else:
 		_request_player_list.rpc_id(1)
+	_show_startup_stage("6/6 · Activando controles y HUD")
 	_build_hud()
+	_show_startup_stage("PARTIDA CARGADA · Si se queda aquí, envíame una captura")
 	# Reafirma la cámara después de que todos los nodos estén dentro del árbol.
 	call_deferred("_ensure_active_camera")
+	await get_tree().create_timer(8.0).timeout
+	if is_instance_valid(startup_diagnostic_layer):
+		startup_diagnostic_layer.queue_free()
 	if not offline_mode:
 		if not multiplayer.peer_connected.is_connected(_on_network_peer_connected):
 			multiplayer.peer_connected.connect(_on_network_peer_connected)
