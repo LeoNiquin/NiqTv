@@ -36,8 +36,16 @@ func join_room(address: String) -> void:
 	status_changed.emit("Conectando a %s:%d..." % [address.strip_edges(), PORT])
 
 func start_offline_match() -> void:
-	close_room()
-	get_tree().change_scene_to_file("res://Main.tscn")
+	# Reinicia explícitamente el peer offline antes de cambiar de escena.
+	# Así evitamos dejar MultiplayerAPI sin peer al entrar a la partida local.
+	if peer != null:
+		peer.close()
+	peer = null
+	is_host = false
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	var error := get_tree().change_scene_to_file("res://Main.tscn")
+	if error != OK:
+		status_changed.emit("No se pudo abrir la partida de práctica. Error: %s" % error)
 
 func close_room() -> void:
 	if multiplayer.multiplayer_peer != null:
