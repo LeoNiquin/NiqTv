@@ -39,3 +39,5 @@ jobs:
           path: ControlTrabajadores/app/build/outputs/apk/debug/app-debug.apk
 
 # Rebuild requested after DÍA/DOBLA and días trabajados updates.
+
+# Include the latest report-summary changes in the APK build.
