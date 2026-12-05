@@ -268,7 +268,7 @@ function exportCSV(){say('Preparando el archivo Excel');
  html+='<tr>'+cell('TOTAL GENERAL','grand')+dayTotals.map(v=>cell(v,'grand')).join('')+cell(grandTotal,'grand')+'</tr>';
  html+='<tr><td class="legend" colspan="'+(dates.length+2)+'">LEYENDA: I = DÍA · II = DÍA + DOBLA · ½ = solo MEDIA TAREA · Casilla vacía = no trabajó. Cada DÍA y DOBLA suma 1 tarea; MEDIA TAREA suma ½.</td></tr></table></body></html>';
  const file='\ufeff'+html;
- const safe=title.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ const safe=title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  sendToPhone('planilla-'+safe+'.xls','application/vnd.ms-excel;charset=utf-8',file);
  playUiSound('check');say('Archivo Excel ordenado generado correctamente')
 }
