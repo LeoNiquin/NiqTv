@@ -455,99 +455,117 @@ func _build_bots() -> void:
 		bots.append(bot)
 
 func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enemy: bool) -> void:
+	# Silueta humana estilizada: formas redondeadas y extremidades segmentadas,
+	# evitando brazos y piernas hechos con bloques cuadrados.
 	var uniform := StandardMaterial3D.new()
 	uniform.albedo_color = uniform_color
-	uniform.roughness = 0.78
+	uniform.roughness = 0.82
 	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.045, 0.055, 0.07)
-	dark.roughness = 0.62
+	dark.albedo_color = Color(0.035, 0.045, 0.055)
+	dark.roughness = 0.72
 	var armor := StandardMaterial3D.new()
-	armor.albedo_color = uniform_color.darkened(0.28)
-	armor.metallic = 0.28
-	armor.roughness = 0.48
+	armor.albedo_color = uniform_color.darkened(0.24)
+	armor.metallic = 0.18
+	armor.roughness = 0.55
 	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.68, 0.47, 0.34)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.025, 0.18, 0.23)
-	glass.metallic = 0.72
-	glass.roughness = 0.16
+	skin.albedo_color = Color(0.62, 0.40, 0.29)
+	skin.roughness = 0.9
+	var visor := StandardMaterial3D.new()
+	visor.albedo_color = Color(0.025, 0.16, 0.21)
+	visor.metallic = 0.55
+	visor.roughness = 0.2
 	var accent := StandardMaterial3D.new()
-	accent.albedo_color = Color(1.0, 0.72, 0.12) if not enemy else Color(1.0, 0.22, 0.12)
+	accent.albedo_color = Color(1.0, 0.72, 0.12) if not enemy else Color(1.0, 0.20, 0.12)
 	accent.emission_enabled = true
-	accent.emission = accent.albedo_color * 0.45
+	accent.emission = accent.albedo_color * 0.28
 
-	# Backpack, armored torso and layered shoulder protection.
-	_add_part(actor, BoxMesh.new(), Vector3(0, 0.22, 0.27), Vector3(0.52, 0.66, 0.28), dark)
+	# Cintura, torso anatómico y chaleco con volumen redondeado.
+	var pelvis := CapsuleMesh.new()
+	pelvis.radius = 0.23
+	pelvis.height = 0.48
+	_add_part(actor, pelvis, Vector3(0, -0.22, 0), Vector3.ONE, dark)
 	var torso := CapsuleMesh.new()
-	torso.radius = 0.34
+	torso.radius = 0.31
 	torso.height = 0.92
-	_add_part(actor, torso, Vector3(0, 0.20, 0), Vector3(1.0, 1.0, 0.82), uniform)
-	_add_part(actor, BoxMesh.new(), Vector3(0, 0.24, -0.30), Vector3(0.46, 0.48, 0.10), armor)
-	_add_part(actor, BoxMesh.new(), Vector3(0, -0.10, -0.29), Vector3(0.52, 0.13, 0.09), dark)
-	_add_part(actor, SphereMesh.new(), Vector3(-0.43, 0.42, 0), Vector3(0.38, 0.27, 0.38), armor)
-	_add_part(actor, SphereMesh.new(), Vector3(0.43, 0.42, 0), Vector3(0.38, 0.27, 0.38), armor)
+	_add_part(actor, torso, Vector3(0, 0.25, 0), Vector3(1.0, 1.0, 0.88), uniform)
+	var vest := CapsuleMesh.new()
+	vest.radius = 0.29
+	vest.height = 0.76
+	_add_part(actor, vest, Vector3(0, 0.28, -0.035), Vector3(1.0, 1.0, 0.90), armor)
+	# Mochila visible desde la cámara en tercera persona.
+	var pack := CapsuleMesh.new()
+	pack.radius = 0.19
+	pack.height = 0.62
+	_add_part(actor, pack, Vector3(0, 0.25, 0.30), Vector3(1.0, 1.0, 0.72), dark)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.20, 0.22, 0.30), Vector3(0.16, 0.22, 0.15), uniform)
+	_add_part(actor, SphereMesh.new(), Vector3(0.20, 0.22, 0.30), Vector3(0.16, 0.22, 0.15), uniform)
 
-	# Head, combat helmet, front visor and chin guard.
-	_add_part(actor, SphereMesh.new(), Vector3(0, 0.88, 0), Vector3(0.38, 0.43, 0.36), skin)
+	# Cuello, cabeza, orejas y casco.
+	_add_part(actor, CylinderMesh.new(), Vector3(0, 0.78, 0), Vector3(0.19, 0.22, 0.19), skin)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 1.02, -0.015), Vector3(0.30, 0.34, 0.29), skin)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.30, 1.02, 0), Vector3(0.075, 0.12, 0.09), skin)
+	_add_part(actor, SphereMesh.new(), Vector3(0.30, 1.02, 0), Vector3(0.075, 0.12, 0.09), skin)
 	var helmet := SphereMesh.new()
-	_add_part(actor, helmet, Vector3(0, 1.04, 0.015), Vector3(0.43, 0.30, 0.41), dark)
-	_add_part(actor, CylinderMesh.new(), Vector3(0, 0.96, -0.02), Vector3(1.08, 0.12, 1.0), armor)
-	_add_part(actor, SphereMesh.new(), Vector3(0, 0.91, -0.285), Vector3(0.34, 0.15, 0.09), glass)
-	_add_part(actor, BoxMesh.new(), Vector3(0, 0.77, -0.25), Vector3(0.25, 0.08, 0.08), dark)
+	_add_part(actor, helmet, Vector3(0, 1.17, 0.015), Vector3(0.35, 0.25, 0.34), dark)
+	_add_part(actor, CylinderMesh.new(), Vector3(0, 1.10, -0.025), Vector3(0.92, 0.10, 0.88), armor)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 1.02, -0.265), Vector3(0.255, 0.105, 0.055), visor)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 0.88, -0.235), Vector3(0.12, 0.055, 0.055), dark)
 
-	# Articulated-looking arms, gloves and knee-protected legs.
-	var limb := CapsuleMesh.new()
-	limb.radius = 0.13
-	limb.height = 0.72
-	_add_part(actor, limb, Vector3(-0.49, 0.04, -0.015), Vector3(1.0, 1.0, 1.0), uniform)
-	_add_part(actor, limb, Vector3(0.49, 0.04, -0.015), Vector3(1.0, 1.0, 1.0), uniform)
-	_add_part(actor, SphereMesh.new(), Vector3(-0.51, -0.30, -0.06), Vector3(0.17, 0.16, 0.17), dark)
-	_add_part(actor, SphereMesh.new(), Vector3(0.51, -0.30, -0.06), Vector3(0.17, 0.16, 0.17), dark)
-	var leg := CapsuleMesh.new()
-	leg.radius = 0.16
-	leg.height = 0.78
-	_add_part(actor, leg, Vector3(-0.22, -0.54, 0), Vector3(1.0, 1.0, 0.95), dark)
-	_add_part(actor, leg, Vector3(0.22, -0.54, 0), Vector3(1.0, 1.0, 0.95), dark)
-	_add_part(actor, SphereMesh.new(), Vector3(-0.22, -0.58, -0.15), Vector3(0.20, 0.16, 0.12), armor)
-	_add_part(actor, SphereMesh.new(), Vector3(0.22, -0.58, -0.15), Vector3(0.20, 0.16, 0.12), armor)
-	_add_part(actor, BoxMesh.new(), Vector3(-0.22, -0.94, -0.10), Vector3(0.34, 0.18, 0.48), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.94, -0.10), Vector3(0.34, 0.18, 0.48), dark)
+	# Brazos articulados: hombro, brazo superior, codo, antebrazo y guante.
+	_add_part(actor, SphereMesh.new(), Vector3(-0.36, 0.48, 0), Vector3(0.23, 0.24, 0.23), armor)
+	_add_part(actor, SphereMesh.new(), Vector3(0.36, 0.48, 0), Vector3(0.23, 0.24, 0.23), armor)
+	_add_capsule_segment(actor, Vector3(-0.39, 0.43, 0), Vector3(-0.53, 0.05, -0.08), 0.135, uniform)
+	_add_capsule_segment(actor, Vector3(0.39, 0.43, 0), Vector3(0.53, 0.05, -0.08), 0.135, uniform)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.53, 0.05, -0.08), Vector3(0.15, 0.15, 0.15), dark)
+	_add_part(actor, SphereMesh.new(), Vector3(0.53, 0.05, -0.08), Vector3(0.15, 0.15, 0.15), dark)
+	_add_capsule_segment(actor, Vector3(-0.53, 0.05, -0.08), Vector3(-0.39, -0.22, -0.34), 0.115, uniform)
+	_add_capsule_segment(actor, Vector3(0.53, 0.05, -0.08), Vector3(0.30, -0.12, -0.42), 0.115, uniform)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.39, -0.22, -0.34), Vector3(0.13, 0.12, 0.13), dark)
+	_add_part(actor, SphereMesh.new(), Vector3(0.30, -0.12, -0.42), Vector3(0.13, 0.12, 0.13), dark)
 
-	# Visible rifle silhouette with stock, barrel and magazine.
-	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.02, -0.43), Vector3(0.13, 0.14, 0.78), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.08, -0.22), Vector3(0.17, 0.25, 0.18), armor)
-	_add_part(actor, CylinderMesh.new(), Vector3(0.27, 0.0, -0.88), Vector3(0.055, 0.44, 0.055), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0.27, -0.20, -0.38), Vector3(0.11, 0.26, 0.13), dark)
-	_add_part(actor, BoxMesh.new(), Vector3(0, 0.48, -0.355), Vector3(0.11, 0.07, 0.035), accent)
-	if not enemy:
-		# Six selectable player colors also receive distinct helmet and shoulder details.
-		if uniform_color.r > 0.65:
-			_add_part(actor, BoxMesh.new(), Vector3(0, 1.27, 0), Vector3(0.20, 0.24, 0.18), accent)
-		elif uniform_color.g > 0.55:
-			_add_part(actor, SphereMesh.new(), Vector3(-0.43, 0.48, 0), Vector3(0.18, 0.18, 0.18), accent)
-		elif uniform_color.b > 0.55:
-			_add_part(actor, BoxMesh.new(), Vector3(0, 0.55, 0.26), Vector3(0.36, 0.18, 0.12), accent)
-		else:
-			_add_part(actor, BoxMesh.new(), Vector3(0.43, 0.48, 0), Vector3(0.16, 0.16, 0.30), accent)
+	# Piernas separadas con muslos, rodilleras, pantorrillas y botas.
+	_add_capsule_segment(actor, Vector3(-0.19, -0.30, 0), Vector3(-0.22, -0.67, -0.015), 0.155, dark)
+	_add_capsule_segment(actor, Vector3(0.19, -0.30, 0), Vector3(0.22, -0.67, -0.015), 0.155, dark)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.22, -0.67, -0.035), Vector3(0.17, 0.16, 0.17), armor)
+	_add_part(actor, SphereMesh.new(), Vector3(0.22, -0.67, -0.035), Vector3(0.17, 0.16, 0.17), armor)
+	_add_capsule_segment(actor, Vector3(-0.22, -0.68, 0), Vector3(-0.23, -0.99, -0.035), 0.125, uniform)
+	_add_capsule_segment(actor, Vector3(0.22, -0.68, 0), Vector3(0.23, -0.99, -0.035), 0.125, uniform)
+	_add_part(actor, CapsuleMesh.new(), Vector3(-0.23, -1.00, -0.12), Vector3(0.78, 0.42, 0.95), dark)
+	_add_part(actor, CapsuleMesh.new(), Vector3(0.23, -1.00, -0.12), Vector3(0.78, 0.42, 0.95), dark)
+
+	# Rifle compacto en posición de combate, con culata, cañón y cargador.
+	_add_part(actor, CapsuleMesh.new(), Vector3(0.22, -0.02, -0.48), Vector3(0.42, 0.13, 0.78), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.12, -0.30), Vector3(0.14, 0.24, 0.16), armor)
+	_add_part(actor, CylinderMesh.new(), Vector3(0.22, -0.015, -0.88), Vector3(0.045, 0.42, 0.045), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.23, -0.43), Vector3(0.10, 0.22, 0.12), dark)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 0.45, -0.30), Vector3(0.07, 0.07, 0.035), accent)
+
 	if enemy:
-		# Different silhouettes and gear make enemy classes recognizable at a glance.
-		var shoulder_mark := StandardMaterial3D.new()
-		shoulder_mark.albedo_color = accent.albedo_color
-		_add_part(actor, BoxMesh.new(), Vector3(-0.44, 0.48, -0.10), Vector3(0.16, 0.12, 0.32), shoulder_mark)
-		_add_part(actor, BoxMesh.new(), Vector3(0.0, 0.12, 0.29), Vector3(0.34, 0.38, 0.10), dark)
-		if uniform_color.r > 0.6:
-			_add_part(actor, BoxMesh.new(), Vector3(0, 1.25, 0), Vector3(0.56, 0.10, 0.40), accent)
-		elif uniform_color.b > 0.45:
-			_add_part(actor, BoxMesh.new(), Vector3(0, 1.30, 0), Vector3(0.16, 0.28, 0.16), accent)
+		_add_part(actor, SphereMesh.new(), Vector3(-0.43, 0.48, -0.04), Vector3(0.12, 0.12, 0.12), accent)
+		_add_part(actor, SphereMesh.new(), Vector3(0.43, 0.48, -0.04), Vector3(0.12, 0.12, 0.12), accent)
+	else:
+		_add_part(actor, SphereMesh.new(), Vector3(0, 1.39, 0.02), Vector3(0.12, 0.10, 0.12), accent)
 
 	var label := Label3D.new()
 	label.text = tag_text
-	label.position = Vector3(0, 1.55, 0)
-	label.font_size = 30
+	label.position = Vector3(0, 1.62, 0)
+	label.font_size = 26
 	label.pixel_size = 0.006
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(1.0, 0.36, 0.25) if enemy else Color(1.0, 0.85, 0.35)
 	actor.add_child(label)
+
+func _add_capsule_segment(parent: Node3D, from: Vector3, to: Vector3, radius: float, material: Material) -> void:
+	var direction := to - from
+	var segment := CapsuleMesh.new()
+	segment.radius = radius
+	segment.height = maxf(direction.length() + radius * 2.0, radius * 2.0)
+	var part := MeshInstance3D.new()
+	part.mesh = segment
+	part.material_override = material
+	part.position = (from + to) * 0.5
+	part.quaternion = Quaternion(Vector3.UP, direction.normalized())
+	parent.add_child(part)
 
 func _add_part(parent: Node3D, mesh_resource: PrimitiveMesh, part_position: Vector3, part_scale: Vector3, material: Material) -> void:
 	var part := MeshInstance3D.new()
