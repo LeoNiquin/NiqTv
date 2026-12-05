@@ -133,24 +133,17 @@ func _make_sound(frequency: float, duration: float, noisy: bool) -> AudioStreamW
 func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
-	environment.sky = Sky.new()
+	# Fondo de color sólido para máxima compatibilidad con móviles GLES3.
+	# Evita depender del shader de cielo procedural, que puede fallar en
+	# algunos controladores Android y dejar la vista completamente negra.
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.20, 0.29, 0.36)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.55, 0.62, 0.75)
-	environment.ambient_light_energy = 0.85
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.15
-	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.48, 0.57, 0.63)
-	environment.fog_density = 0.0018
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.055, 0.13, 0.24)
-	sky_material.sky_horizon_color = Color(0.72, 0.68, 0.52)
-	sky_material.ground_bottom_color = Color(0.11, 0.13, 0.12)
-	sky_material.ground_horizon_color = Color(0.42, 0.43, 0.36)
-	sky_material.sun_angle_max = 18.0
-	sky_material.sun_curve = 0.12
-	environment.sky.sky_material = sky_material
+	environment.ambient_light_color = Color(0.72, 0.76, 0.80)
+	environment.ambient_light_energy = 1.0
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	environment.tonemap_exposure = 1.0
+	environment.fog_enabled = false
 	env.environment = environment
 	add_child(env)
 
@@ -512,9 +505,9 @@ func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
 	if peer_id == multiplayer.get_unique_id():
 		player = avatar
 		camera = Camera3D.new()
-		camera.position = Vector3(0, 5.1, 8.5)
-		camera_pitch = deg_to_rad(-24.0)
-		camera.rotation_degrees = Vector3(-24, 0, 0)
+		camera.position = Vector3(0, 4.2, 8.0)
+		camera_pitch = deg_to_rad(-20.0)
+		camera.rotation_degrees = Vector3(-20, 0, 0)
 		camera.fov = 76.0
 		camera.far = 180.0
 		camera.near = 0.05
