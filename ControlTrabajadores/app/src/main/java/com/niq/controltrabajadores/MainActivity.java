@@ -23,6 +23,7 @@ import android.print.PrintAttributes;
 import org.json.JSONObject;
 import org.json.JSONArray;
 import java.util.Locale;
+import java.io.File;
 import java.io.OutputStream;
 import java.io.FileOutputStream;
 
