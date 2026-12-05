@@ -20,8 +20,6 @@ import android.util.Base64;
 import android.print.PrintManager;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintAttributes;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.Voice;
 import org.json.JSONObject;
 import org.json.JSONArray;
 import java.util.Locale;
@@ -32,35 +30,13 @@ public class MainActivity extends Activity {
   private WebView webView;
   private ValueCallback<Uri[]> filePathCallback;
   private static final int FILE_CHOOSER_REQUEST = 4102;
-  private TextToSpeech textToSpeech;
-  private boolean ttsReady = false;
-  private String pendingSpeech = null;
+  private SupervisorVoice supervisorVoice;
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     getWindow().setStatusBarColor(Color.rgb(18,18,18));
     getWindow().setNavigationBarColor(Color.rgb(18,18,18));
-    textToSpeech = new TextToSpeech(this, status -> {
-      if (status == TextToSpeech.SUCCESS) {
-        int result = textToSpeech.setLanguage(new Locale("es", "PE"));
-        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) result = textToSpeech.setLanguage(new Locale("es", "ES"));
-        if (Build.VERSION.SDK_INT >= 21 && textToSpeech.getVoices() != null) {
-          Voice preferred = null; int bestScore = -1;
-          for (Voice voice : textToSpeech.getVoices()) {
-            if (!"es".equals(voice.getLocale().getLanguage())) continue;
-            String name = voice.getName().toLowerCase(Locale.ROOT); int score = voice.getQuality();
-            if (!voice.isNetworkConnectionRequired()) score += 10;
-            if ("PE".equalsIgnoreCase(voice.getLocale().getCountry())) score += 4;
-            if (name.contains("male") || name.contains("mascul") || name.contains("_m1") || name.contains("man_") || name.contains("david") || name.contains("jorge") || name.contains("pablo") || name.contains("diego")) score += 1000;
-            if (name.contains("neural") || name.contains("premium") || name.contains("enhanced")) score += 3;
-            if (score > bestScore) { bestScore = score; preferred = voice; }
-          }
-          if (preferred != null) textToSpeech.setVoice(preferred);
-        }
-        textToSpeech.setSpeechRate(0.88f); textToSpeech.setPitch(0.96f); ttsReady = true;
-        if (pendingSpeech != null) { String queued = pendingSpeech; pendingSpeech = null; textToSpeech.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "control_trabajadores_voice"); }
-      }
-    });
+    supervisorVoice = new SupervisorVoice(getApplicationContext());
     webView = new WebView(this); webView.setBackgroundColor(Color.rgb(18,18,18));
     WebSettings settings = webView.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true); settings.setAllowFileAccess(true);
     webView.addJavascriptInterface(new PhoneFiles(), "Android");
@@ -79,10 +55,10 @@ public class MainActivity extends Activity {
   private class PhoneFiles {
     @JavascriptInterface public void speakText(String message) {
       if (message == null || message.trim().isEmpty()) return;
-      runOnUiThread(() -> { if (ttsReady && textToSpeech != null) { if (Build.VERSION.SDK_INT >= 21) textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "control_trabajadores_voice"); else textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null); } else pendingSpeech = message; });
+      supervisorVoice.speak(message);
     }
     @JavascriptInterface public void stopSpeech() {
-      runOnUiThread(() -> { pendingSpeech=null; if(textToSpeech!=null)textToSpeech.stop(); });
+      supervisorVoice.stop();
     }
     @JavascriptInterface public void saveFile(String fileName,String mimeType,String encoded) {
       try {
@@ -96,6 +72,6 @@ public class MainActivity extends Activity {
   }
 
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==FILE_CHOOSER_REQUEST&&filePathCallback!=null){Uri[] results=WebChromeClient.FileChooserParams.parseResult(resultCode,data);filePathCallback.onReceiveValue(results);filePathCallback=null;}}
-  @Override protected void onDestroy(){if(textToSpeech!=null){textToSpeech.stop();textToSpeech.shutdown();}if(webView!=null)webView.destroy();super.onDestroy();}
+  @Override protected void onDestroy(){if(supervisorVoice!=null){supervisorVoice.stop();supervisorVoice.release();}if(webView!=null)webView.destroy();super.onDestroy();}
   @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
 }
