@@ -13,15 +13,26 @@ jobs:
         working-directory: ControlTrabajadores
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Build debug APK (retry on repository rate limits)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build attempt $attempt failed; waiting before retry..."
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: Control-de-trabajadores-debug-apk
