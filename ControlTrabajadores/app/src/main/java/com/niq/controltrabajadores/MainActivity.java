@@ -21,6 +21,7 @@ import android.print.PrintManager;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintAttributes;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import java.util.Locale;
 import java.io.OutputStream;
 import java.io.File;
@@ -41,10 +42,26 @@ public class MainActivity extends Activity {
       if (status == TextToSpeech.SUCCESS) {
         int result = textToSpeech.setLanguage(new Locale("es", "PE"));
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-          textToSpeech.setLanguage(new Locale("es", "ES"));
+          result = textToSpeech.setLanguage(new Locale("es", "ES"));
         }
-        textToSpeech.setSpeechRate(0.95f);
-        textToSpeech.setPitch(0.92f);
+        // Prefer an installed Spanish masculine voice when the TTS engine exposes one.
+        if (Build.VERSION.SDK_INT >= 21 && textToSpeech.getVoices() != null) {
+          Voice preferred = null;
+          for (Voice voice : textToSpeech.getVoices()) {
+            String name = voice.getName().toLowerCase(Locale.ROOT);
+            boolean spanish = "es".equals(voice.getLocale().getLanguage());
+            boolean masculine = name.contains("male") || name.contains("mascul")
+                || name.contains("-sfb") || name.contains("_m1") || name.contains("-m1");
+            if (spanish && masculine && !voice.isNetworkConnectionRequired()) {
+              preferred = voice;
+              break;
+            }
+            if (spanish && masculine && preferred == null) preferred = voice;
+          }
+          if (preferred != null) textToSpeech.setVoice(preferred);
+        }
+        textToSpeech.setSpeechRate(0.92f);
+        textToSpeech.setPitch(0.82f);
         ttsReady = true;
       }
     });
