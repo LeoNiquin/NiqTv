@@ -20,6 +20,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Download offline Spanish male supervisor voice
+        shell: bash
+        run: |
+          mkdir -p app/src/main/assets/supervisor_voice
+          curl -fL --retry 3 -o /tmp/supervisor-voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-es_ES-davefx-medium.tar.bz2
+          mkdir -p /tmp/supervisor-voice
+          tar -xjf /tmp/supervisor-voice.tar.bz2 -C /tmp/supervisor-voice
+          MODEL_DIR=$(find /tmp/supervisor-voice -type f -name 'es_ES-davefx-medium.onnx' -printf '%h\\n' | head -n 1)
+          test -n "$MODEL_DIR"
+          cp "$MODEL_DIR/es_ES-davefx-medium.onnx" app/src/main/assets/supervisor_voice/
+          cp "$MODEL_DIR/tokens.txt" app/src/main/assets/supervisor_voice/
+          test -s app/src/main/assets/supervisor_voice/es_ES-davefx-medium.onnx
+          test -s app/src/main/assets/supervisor_voice/tokens.txt
       - name: Build debug APK (retry on repository rate limits)
         shell: bash
         run: |
