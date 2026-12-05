@@ -38,12 +38,7 @@ for select to authenticated using (
 
 drop policy if exists "Users can read their own membership" on public.company_members;
 create policy "Users can read their own membership" on public.company_members
-for select to authenticated using (
-  user_id = auth.uid()
-  or exists (select 1 from public.company_members mine
-             where mine.company_id = company_members.company_id
-               and mine.user_id = auth.uid() and mine.role = 'admin')
-);
+for select to authenticated using (user_id = auth.uid());
 
 drop policy if exists "Members can read only their company's tareos" on public.tareo_publicado_empresas;
 create policy "Members can read only their company's tareos" on public.tareo_publicado_empresas
@@ -149,3 +144,16 @@ create policy "Legacy tareos only for original admin" on public.tareo_publicado
 for all to authenticated
 using ((auth.jwt()->>'email') = 'admin@controltrabajadores.app')
 with check ((auth.jwt()->>'email') = 'admin@controltrabajadores.app');
+
+-- Activar los cambios en tiempo real para que cada empresa reciba solo sus propias actualizaciones.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'tareo_publicado_empresas'
+  ) then
+    alter publication supabase_realtime add table public.tareo_publicado_empresas;
+  end if;
+end $$;
