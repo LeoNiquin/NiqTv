@@ -68,7 +68,7 @@ final class SupervisorVoice {
         model.setProvider("cpu");
         OfflineTtsConfig config = new OfflineTtsConfig();
         config.setModel(model);
-        tts = new OfflineTts(config);
+        tts = new OfflineTts(context.getAssets(), config);
         ready = true;
     }
 
