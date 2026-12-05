@@ -98,14 +98,14 @@ header{background:linear-gradient(145deg,#343a3e 0%,#202629 45%,#111517 100%);bo
 const CLOUD_URL="https://chsnjvcrcicqjgmwodhr.supabase.co";
 const CLOUD_KEY="sb_publishable_kBBWZu2k-73Q1LzBzDV19Q_klxNBwLS";
 const cloudClient=window.supabase?.createClient?window.supabase.createClient(CLOUD_URL,CLOUD_KEY):null;
-let cloudCompanyId='',cloudCompanyCode='';
+let cloudCompanyId='',cloudCompanyCode='',cloudUserId='';
 async function ensureCloudCompany(){if(cloudCompanyId)return cloudCompanyId;const {data,error}=await cloudClient.rpc('create_my_company');if(error)throw error;const row=Array.isArray(data)?data[0]:data;if(!row?.id)throw new Error('No se pudo crear el espacio de empresa.');cloudCompanyId=row.id;cloudCompanyCode=row.invite_code||'';$('cloudInviteCode').textContent='Código para tus trabajadores: '+cloudCompanyCode+' · Comparte este código solo con tu personal.';return cloudCompanyId;}
 function openCloudSync(){$('cloudModal').classList.remove('hidden')}
 function closeCloudSync(){$('cloudModal').classList.add('hidden')}
 function cloudEmail(){return ($('cloudUser').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g,'')||'admin')+'@controltrabajadores.app'}
 function cloudMessage(t,bad=false){$('cloudMsg').textContent=t;$('cloudMsg').style.color=bad?'#ff8888':'#a5adb5'}
-async function cloudSignIn(){try{if(!cloudClient)throw new Error('No hay conexión con el servicio de sincronización.');const {error}=await cloudClient.auth.signInWithPassword({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;closeCloudSync();$('cloudSyncStatus').textContent='Administrador conectado. Publicando tareos…';await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo conectar.',true)}}
-async function cloudSignUp(){try{if(!cloudClient)throw new Error('No hay conexión con el servicio de sincronización.');const {data,error}=await cloudClient.auth.signUp({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;if(!data.session){cloudMessage('Cuenta creada. Si no inicia sesión, desactiva Confirm email en Supabase → Authentication → Providers → Email y vuelve a ingresar.');return}closeCloudSync();await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo crear la cuenta.',true)}}
+async function cloudSignIn(){try{if(!cloudClient)throw new Error('No hay conexión con el servicio de sincronización.');const {data,error}=await cloudClient.auth.signInWithPassword({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;cloudCompanyId='';cloudCompanyCode='';await loadLocalWorkspace(data.user.id);closeCloudSync();$('cloudSyncStatus').textContent='Administrador conectado. Publicando tareos…';await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo conectar.',true)}}
+async function cloudSignUp(){try{if(!cloudClient)throw new Error('No hay conexión con el servicio de sincronización.');const {data:{session:existing}}=await cloudClient.auth.getSession();if(existing){if(cloudUserId)localStorage.setItem('ct_db_user_'+cloudUserId,JSON.stringify(db));await cloudClient.auth.signOut()}const {data,error}=await cloudClient.auth.signUp({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;if(!data.session){cloudMessage('Cuenta creada. Desactiva Confirm email en Supabase → Authentication → Providers → Email y luego inicia sesión con esta cuenta.');return}cloudCompanyId='';cloudCompanyCode='';await loadLocalWorkspace(data.session.user.id);closeCloudSync();await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo crear la cuenta.',true)}}
 function cloudPayload(){
  const workers=db.workers.map(w=>({id:w.id,name:w.name,groupId:w.groupId||'',group:groupName(w.groupId),tallyClosed:!!w.tallyClosed}));
  const attendance=periodAttendance().map(a=>({workerId:a.worker||a.workerId||'',date:a.date||'',type:a.shift||a.type||''}));
@@ -126,12 +126,15 @@ async function publishCloudTareo(){
 }
 let cloudSyncTimer;
 function scheduleCloudPublish(){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(publishCloudTareo,900)}
-if(cloudClient)cloudClient.auth.getSession().then(({data})=>{if(data.session){$('cloudSyncStatus').textContent='Sesión admin activa. Preparando publicación…';publishCloudTareo()}});
+if(cloudClient)cloudClient.auth.getSession().then(({data})=>{if(data.session){loadLocalWorkspace(data.session.user.id);$('cloudSyncStatus').textContent='Sesión admin activa. Preparando publicación…';publishCloudTareo()}});
 window.addEventListener('online',publishCloudTareo);
 
 const $=id=>document.getElementById(id), today=(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})();
-let db=JSON.parse(localStorage.getItem('ct_db')||'{"workers":[],"groups":[],"attendance":[],"tasks":[],"money":[],"archives":[]}');db.archives=Array.isArray(db.archives)?db.archives:[];db.groups=Array.isArray(db.groups)?db.groups:[];db.workers=Array.isArray(db.workers)?db.workers:[];db.workerClosures=Array.isArray(db.workerClosures)?db.workerClosures:[];let activeGroupId='';
-function save(){localStorage.setItem('ct_db',JSON.stringify(db));render();scheduleCloudPublish()}
+const EMPTY_DB='{"workers":[],"groups":[],"attendance":[],"tasks":[],"money":[],"archives":[]}';
+function normalizeDb(raw){const d=JSON.parse(raw||EMPTY_DB);d.archives=Array.isArray(d.archives)?d.archives:[];d.groups=Array.isArray(d.groups)?d.groups:[];d.workers=Array.isArray(d.workers)?d.workers:[];d.workerClosures=Array.isArray(d.workerClosures)?d.workerClosures:[];return d}
+let db=normalizeDb(localStorage.getItem('ct_db')),activeGroupId='';
+function loadLocalWorkspace(uid){if(!uid)return;const key='ct_db_user_'+uid;let raw=localStorage.getItem(key);if(!raw){const legacy=localStorage.getItem('ct_db'),owner=localStorage.getItem('ct_db_owner');raw=legacy&&!owner?legacy:EMPTY_DB;localStorage.setItem(key,raw)}cloudUserId=uid;db=normalizeDb(raw);localStorage.setItem('ct_db_owner',uid);localStorage.setItem('ct_db',JSON.stringify(db));render()}
+function save(){const raw=JSON.stringify(db);localStorage.setItem('ct_db',raw);if(cloudUserId)localStorage.setItem('ct_db_user_'+cloudUserId,raw);render();scheduleCloudPublish()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n){return 'S/ '+Number(n||0).toFixed(2)}
 function workerName(id){return db.workers.find(w=>w.id===id)?.name||'Trabajador eliminado'}
