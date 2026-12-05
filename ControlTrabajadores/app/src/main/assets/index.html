@@ -229,5 +229,5 @@ function importBackup(event){
 }
 
 function printPDF(){say('Preparando el reporte PDF');go('reports');if(window.Android&&Android.printPdf){Android.printPdf();say('Se abrió la opción para guardar o imprimir el PDF')}else{window.print();say('Se abrió la impresión del reporte PDF')}}
-updateVoiceButton();$('mDate').value=today;$('reportGroup').addEventListener('change',render);$('reportWorker').addEventListener('change',render)$('daysFrom').addEventListener('change',render);$('daysTo').addEventListener('change',render);$('workDate').addEventListener('change',render);$('fromDate').value='';$('toDate').value='';$('daysFrom').value='';$('daysTo').value='';$('workDate').value=today;render();
+updateVoiceButton();$('mDate').value=today;$('reportGroup').addEventListener('change',render);$('reportWorker').addEventListener('change',render);$('daysFrom').addEventListener('change',render);$('daysTo').addEventListener('change',render);$('workDate').addEventListener('change',render);$('fromDate').value='';$('toDate').value='';$('daysFrom').value='';$('daysTo').value='';$('workDate').value=today;render();
 </script></body></html>
