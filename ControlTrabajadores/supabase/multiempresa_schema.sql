@@ -137,9 +137,22 @@ revoke all on function public.join_company(text) from public;
 grant execute on function public.create_my_company() to authenticated;
 grant execute on function public.join_company(text) to authenticated;
 
--- La tabla antigua deja de ser visible para todos; se conserva restringida al admin original.
-drop policy if exists "Authenticated users can read published tareos" on public.tareo_publicado;
-drop policy if exists "Only admin can publish tareos" on public.tareo_publicado;
+-- La tabla antigua deja de ser visible para todos. Elimina cualquier política
+-- previa para evitar que una política permisiva antigua abra los datos.
+do $
+declare p record;
+begin
+  for p in
+    select policyname
+    from pg_policies
+    where schemaname = 'public' and tablename = 'tareo_publicado'
+  loop
+    execute format('drop policy if exists %I on public.tareo_publicado', p.policyname);
+  end loop;
+end $;
+
+revoke all on public.tareo_publicado from anon;
+grant select, insert, update, delete on public.tareo_publicado to authenticated;
 create policy "Legacy tareos only for original admin" on public.tareo_publicado
 for all to authenticated
 using ((auth.jwt()->>'email') = 'admin@controltrabajadores.app')
