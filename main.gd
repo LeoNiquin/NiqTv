@@ -206,10 +206,73 @@ func _build_world() -> void:
 	for rock_pos in [Vector3(-35, 0, -10), Vector3(35, 0, 12), Vector3(-8, 0, 42), Vector3(12, 0, -42)]:
 		_add_rock_cluster(rock_pos)
 
+	# Nuevos puntos de referencia y zonas de combate para que el mapa tenga
+	# siluetas variadas, rutas alternativas y coberturas reconocibles.
+	_add_watchtower(Vector3(-38, 0, 30))
+	_add_watchtower(Vector3(38, 0, -30))
+	_add_ruined_wall(Vector3(-4, 0, -31), 0.18)
+	_add_ruined_wall(Vector3(5, 0, 31), -0.22)
+	_add_bush_field()
+	_add_terrain_ridges()
+
 	# Low perimeter markers make the playable area easier to read.
 	for x in [-48.0, 48.0]:
 		for z in range(-40, 41, 10):
 			_box(Vector3(x, 0.55, float(z)), Vector3(0.45, 1.1, 0.45), Color(0.78, 0.68, 0.42), true)
+
+
+func _add_watchtower(pos: Vector3) -> void:
+	# Torre de vigilancia metálica con plataforma elevada y escalera.
+	for x in [-1.25, 1.25]:
+		for z in [-1.25, 1.25]:
+			_add_part_at(self, CylinderMesh.new(), pos + Vector3(x, 2.3, z), Vector3(0.11, 2.3, 0.11), Color(0.18, 0.22, 0.24))
+	_box(pos + Vector3(0, 4.55, 0), Vector3(3.2, 0.22, 3.2), Color(0.28, 0.32, 0.34), true)
+	_box(pos + Vector3(0, 5.65, 0), Vector3(3.5, 0.16, 3.5), Color(0.16, 0.20, 0.22), false)
+	for y in range(1, 9):
+		_box(pos + Vector3(-1.65, float(y) * 0.48, 0), Vector3(0.75, 0.07, 0.12), Color(0.75, 0.55, 0.24), false)
+	_box(pos + Vector3(0, 5.15, -1.48), Vector3(2.9, 0.72, 0.10), Color(0.20, 0.25, 0.27), false)
+
+func _add_ruined_wall(pos: Vector3, angle: float) -> void:
+	var wall := StaticBody3D.new()
+	wall.position = pos
+	wall.rotation.y = angle
+	for i in range(6):
+		var height := randf_range(0.8, 1.8)
+		var block := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(1.15, height, 0.55)
+		block.mesh = mesh
+		block.position = Vector3(float(i - 3) * 1.05, height * 0.5, 0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.34, 0.35, 0.32).lerp(Color(0.48, 0.42, 0.32), randf() * 0.5)
+		mat.roughness = 1.0
+		block.material_override = mat
+		wall.add_child(block)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(6.3, 1.4, 0.62)
+	collision.shape = shape
+	collision.position.y = 0.7
+	wall.add_child(collision)
+	add_child(wall)
+
+func _add_bush_field() -> void:
+	for i in range(42):
+		var x := randf_range(-46.0, 46.0)
+		var z := randf_range(-46.0, 46.0)
+		if absf(x) < 6.0 or Vector2(x, z).length() < 11.0:
+			continue
+		var bush := SphereMesh.new()
+		var scale := Vector3(randf_range(0.45, 0.9), randf_range(0.35, 0.65), randf_range(0.45, 0.9))
+		_add_part_at(self, bush, Vector3(x, scale.y * 0.55, z), scale, Color(0.13, 0.23, 0.13).lerp(Color(0.25, 0.31, 0.16), randf() * 0.6))
+
+func _add_terrain_ridges() -> void:
+	# Lomas bajas en el horizonte para dar profundidad sin bloquear el campo.
+	for i in range(12):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var z := -44.0 + float(i) * 7.5
+		var ridge := SphereMesh.new()
+		_add_part_at(self, ridge, Vector3(side * 53.0, -1.8, z), Vector3(15.0, 5.5, 9.0), Color(0.25, 0.29, 0.24))
 
 func _add_streetlight(pos: Vector3) -> void:
 	_add_part_at(self, CylinderMesh.new(), pos + Vector3(0, 3.0, 0), Vector3(0.10, 3.0, 0.10), Color(0.16, 0.19, 0.22))
@@ -577,6 +640,19 @@ func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enem
 	_add_part(actor, CylinderMesh.new(), Vector3(0.22, -0.015, -0.88), Vector3(0.045, 0.42, 0.045), dark)
 	_add_part(actor, BoxMesh.new(), Vector3(0.22, -0.23, -0.43), Vector3(0.10, 0.22, 0.12), dark)
 	_add_part(actor, SphereMesh.new(), Vector3(0, 0.45, -0.30), Vector3(0.07, 0.07, 0.035), accent)
+
+	# Detalles extra de equipo: placas, correas, bolsillos, rodilleras y luces.
+	_add_part(actor, BoxMesh.new(), Vector3(-0.18, 0.24, -0.285), Vector3(0.19, 0.22, 0.07), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0.18, 0.24, -0.285), Vector3(0.19, 0.22, 0.07), dark)
+	_add_part(actor, BoxMesh.new(), Vector3(0, -0.16, -0.27), Vector3(0.44, 0.09, 0.08), accent)
+	_add_part(actor, SphereMesh.new(), Vector3(-0.22, -0.67, -0.17), Vector3(0.16, 0.13, 0.07), accent)
+	_add_part(actor, SphereMesh.new(), Vector3(0.22, -0.67, -0.17), Vector3(0.16, 0.13, 0.07), accent)
+	_add_part(actor, BoxMesh.new(), Vector3(-0.43, 0.18, 0.02), Vector3(0.13, 0.24, 0.22), armor)
+	_add_part(actor, BoxMesh.new(), Vector3(0.43, 0.18, 0.02), Vector3(0.13, 0.24, 0.22), armor)
+	_add_part(actor, SphereMesh.new(), Vector3(0, 1.22, -0.28), Vector3(0.075, 0.035, 0.035), accent)
+	# Antena corta y radio en la mochila, con acabados distintos por clase.
+	_add_part(actor, BoxMesh.new(), Vector3(-0.13, 0.43, 0.29), Vector3(0.12, 0.23, 0.12), armor)
+	_add_part(actor, CylinderMesh.new(), Vector3(0.16, 0.56, 0.29), Vector3(0.025, 0.25, 0.025), dark)
 
 	if enemy:
 		_add_part(actor, SphereMesh.new(), Vector3(-0.43, 0.48, -0.04), Vector3(0.12, 0.12, 0.12), accent)
