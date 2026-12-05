@@ -49,8 +49,10 @@ var minimap_player_marker: ColorRect
 var minimap_bot_markers: Array[ColorRect] = []
 
 func _ready() -> void:
-	# Immersive fullscreen on Android; keeps the arena edge-to-edge.
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	# Android ya administra el modo inmersivo; cambiar el modo de ventana
+	# desde el juego puede dejar una superficie negra en algunos dispositivos.
+	if not OS.has_feature("mobile"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	# A partida de práctica cierra la sala online y deja el peer en null.
 	# Sin peer también estamos en modo offline: hay que crear jugador local y bots.
 	offline_mode = multiplayer.multiplayer_peer == null or multiplayer.multiplayer_peer is OfflineMultiplayerPeer
@@ -85,11 +87,27 @@ func _ready() -> void:
 	else:
 		_request_player_list.rpc_id(1)
 	_build_hud()
+	# Reafirma la cámara después de que todos los nodos estén dentro del árbol.
+	call_deferred("_ensure_active_camera")
 	if not offline_mode:
 		if not multiplayer.peer_connected.is_connected(_on_network_peer_connected):
 			multiplayer.peer_connected.connect(_on_network_peer_connected)
 		if not multiplayer.peer_disconnected.is_connected(_on_network_peer_disconnected):
 			multiplayer.peer_disconnected.connect(_on_network_peer_disconnected)
+
+func _ensure_active_camera() -> void:
+	if camera != null and is_instance_valid(camera):
+		camera.make_current()
+		return
+	# Cámara de respaldo: evita iniciar una partida sin vista 3D.
+	var fallback := Camera3D.new()
+	fallback.name = "StartupFallbackCamera"
+	fallback.position = Vector3(0, 10, 16)
+	fallback.look_at(Vector3(0, 0, 0), Vector3.UP)
+	fallback.fov = 76.0
+	fallback.far = 180.0
+	add_child(fallback)
+	fallback.make_current()
 
 func _make_sound(frequency: float, duration: float, noisy: bool) -> AudioStreamWAV:
 	var rate := 22050
@@ -436,8 +454,10 @@ func _spawn_network_player(peer_id: int, spawn_position: Vector3) -> void:
 		camera.rotation_degrees = Vector3(-24, 0, 0)
 		camera.fov = 76.0
 		camera.far = 180.0
-		camera.current = true
+		camera.near = 0.05
+		camera.current = false
 		player.add_child(camera)
+		camera.make_current()
 
 func _on_network_peer_connected(peer_id: int) -> void:
 	if multiplayer.is_server():
