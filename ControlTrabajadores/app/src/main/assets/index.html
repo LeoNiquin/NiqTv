@@ -97,13 +97,13 @@ header{background:linear-gradient(145deg,#343a3e 0%,#202629 45%,#111517 100%);bo
 
 const CLOUD_URL="https://chsnjvcrcicqjgmwodhr.supabase.co";
 const CLOUD_KEY="sb_publishable_kBBWZu2k-73Q1LzBzDV19Q_klxNBwLS";
-const cloudClient=window.supabase.createClient(CLOUD_URL,CLOUD_KEY);
+const cloudClient=window.supabase?.createClient?window.supabase.createClient(CLOUD_URL,CLOUD_KEY):null;
 function openCloudSync(){$('cloudModal').classList.remove('hidden')}
 function closeCloudSync(){$('cloudModal').classList.add('hidden')}
 function cloudEmail(){return ($('cloudUser').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g,'')||'admin')+'@controltrabajadores.app'}
 function cloudMessage(t,bad=false){$('cloudMsg').textContent=t;$('cloudMsg').style.color=bad?'#ff8888':'#a5adb5'}
-async function cloudSignIn(){try{const {error}=await cloudClient.auth.signInWithPassword({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;closeCloudSync();$('cloudSyncStatus').textContent='Administrador conectado. Publicando tareos…';await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo conectar.',true)}}
-async function cloudSignUp(){try{const {data,error}=await cloudClient.auth.signUp({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;if(!data.session){cloudMessage('Cuenta creada. Si no inicia sesión, desactiva Confirm email en Supabase → Authentication → Providers → Email y vuelve a ingresar.');return}closeCloudSync();await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo crear la cuenta.',true)}}
+async function cloudSignIn(){try{if(!cloudClient)throw new Error('No hay conexión con el servicio de sincronización.');const {error}=await cloudClient.auth.signInWithPassword({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;closeCloudSync();$('cloudSyncStatus').textContent='Administrador conectado. Publicando tareos…';await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo conectar.',true)}}
+async function cloudSignUp(){try{if(!cloudClient)throw new Error('No hay conexión con el servicio de sincronización.');const {data,error}=await cloudClient.auth.signUp({email:cloudEmail(),password:$('cloudPass').value});if(error)throw error;if(!data.session){cloudMessage('Cuenta creada. Si no inicia sesión, desactiva Confirm email en Supabase → Authentication → Providers → Email y vuelve a ingresar.');return}closeCloudSync();await publishCloudTareo()}catch(e){cloudMessage(e.message||'No se pudo crear la cuenta.',true)}}
 function cloudPayload(){
  const workers=db.workers.map(w=>({id:w.id,name:w.name,groupId:w.groupId||'',group:groupName(w.groupId),tallyClosed:!!w.tallyClosed}));
  const attendance=periodAttendance().map(a=>({workerId:a.worker||a.workerId||'',date:a.date||'',type:a.shift||a.type||''}));
@@ -112,6 +112,7 @@ function cloudPayload(){
 }
 async function publishCloudTareo(){
  try{
+  if(!cloudClient){$('cloudSyncStatus').textContent='Sin conexión a internet. La app seguirá guardando los datos localmente.';return}
   const {data:{session}}=await cloudClient.auth.getSession();
   if(!session){$('cloudSyncStatus').textContent='Sin conectar. Pulsa Conectar / publicar tareos.';return}
   const payload=cloudPayload();
@@ -122,7 +123,7 @@ async function publishCloudTareo(){
 }
 let cloudSyncTimer;
 function scheduleCloudPublish(){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(publishCloudTareo,900)}
-cloudClient.auth.getSession().then(({data})=>{if(data.session){$('cloudSyncStatus').textContent='Sesión admin activa. Preparando publicación…';publishCloudTareo()}});
+if(cloudClient)cloudClient.auth.getSession().then(({data})=>{if(data.session){$('cloudSyncStatus').textContent='Sesión admin activa. Preparando publicación…';publishCloudTareo()}});
 window.addEventListener('online',publishCloudTareo);
 
 const $=id=>document.getElementById(id), today=(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})();
