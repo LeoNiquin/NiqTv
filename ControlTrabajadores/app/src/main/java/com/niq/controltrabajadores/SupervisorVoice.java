@@ -29,7 +29,6 @@ final class SupervisorVoice {
     private volatile AudioTrack audioTrack;
     private volatile OfflineTts tts;
     private volatile boolean ready = false;
-    private volatile boolean failed = false;
 
     SupervisorVoice(Context context) { this.context = context.getApplicationContext(); }
 
@@ -38,15 +37,14 @@ final class SupervisorVoice {
         stopped.set(false);
         worker.execute(() -> {
             try {
-                if (failed || stopped.get()) return;
+                if (stopped.get()) return;
                 if (!ready) initialize();
                 if (stopped.get()) return;
                 GeneratedAudio audio = tts.generate(text, 0, 0.94f);
                 if (!stopped.get()) play(audio);
             } catch (Throwable error) {
-                failed = true;
                 new Handler(Looper.getMainLooper()).post(() ->
-                    Toast.makeText(context, "No se pudo iniciar la voz integrada. Reinstala la versión actualizada.", Toast.LENGTH_LONG).show());
+                    Toast.makeText(context, "No se pudo iniciar la voz integrada. Revisa los datos del modelo.", Toast.LENGTH_LONG).show());
                 android.util.Log.e("SupervisorVoice", "TTS local error", error);
             }
         });
@@ -58,6 +56,7 @@ final class SupervisorVoice {
         if (!dir.exists() && !dir.mkdirs()) throw new Exception("No se pudo crear la carpeta de voz");
         copyAssetIfMissing("supervisor_voice/es_ES-davefx-medium.onnx", new File(dir, "es_ES-davefx-medium.onnx"));
         copyAssetIfMissing("supervisor_voice/tokens.txt", new File(dir, "tokens.txt"));
+        copyAssetDirectory("supervisor_voice/espeak-ng-data", new File(dir, "espeak-ng-data"));
         OfflineTtsVitsModelConfig vits = new OfflineTtsVitsModelConfig();
         vits.setModel(new File(dir, "es_ES-davefx-medium.onnx").getAbsolutePath());
         vits.setTokens(new File(dir, "tokens.txt").getAbsolutePath());
@@ -69,7 +68,7 @@ final class SupervisorVoice {
         model.setProvider("cpu");
         OfflineTtsConfig config = new OfflineTtsConfig();
         config.setModel(model);
-        tts = new OfflineTts(context.getAssets(), config);
+        tts = new OfflineTts(config);
         ready = true;
     }
 
@@ -80,6 +79,26 @@ final class SupervisorVoice {
             byte[] buffer = new byte[1024 * 1024];
             int n;
             while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+        }
+    }
+
+    private void copyAssetDirectory(String assetPath, File destination) throws Exception {
+        if (!destination.exists() && !destination.mkdirs()) {
+            throw new Exception("No se pudo crear la carpeta de pronunciación");
+        }
+        String[] children = context.getAssets().list(assetPath);
+        if (children == null || children.length == 0) {
+            throw new Exception("No se encontraron los datos espeak-ng del modelo");
+        }
+        for (String child : children) {
+            String childAsset = assetPath + "/" + child;
+            File childFile = new File(destination, child);
+            String[] nested = context.getAssets().list(childAsset);
+            if (nested != null && nested.length > 0) {
+                copyAssetDirectory(childAsset, childFile);
+            } else {
+                copyAssetIfMissing(childAsset, childFile);
+            }
         }
     }
 
