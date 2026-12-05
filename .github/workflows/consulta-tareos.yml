@@ -1,0 +1,29 @@
+name: Build Consulta de tareos APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ControlTrabajadores/appConsulta/**'
+      - 'ControlTrabajadores/settings.gradle'
+      - '.github/workflows/consulta-tareos.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ControlTrabajadores
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build consultation APK
+        run: gradle :appConsulta:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Consulta-de-tareos-debug-apk
+          path: ControlTrabajadores/appConsulta/build/outputs/apk/debug/appConsulta-debug.apk
