@@ -37,3 +37,5 @@ jobs:
         with:
           name: Control-de-trabajadores-debug-apk
           path: ControlTrabajadores/app/build/outputs/apk/debug/app-debug.apk
+
+# Rebuild requested after DÍA/DOBLA and días trabajados updates.
