@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
   private static final int FILE_CHOOSER_REQUEST = 4102;
   private TextToSpeech textToSpeech;
   private boolean ttsReady = false;
+  private String pendingSpeech = null;
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -44,25 +45,31 @@ public class MainActivity extends Activity {
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
           result = textToSpeech.setLanguage(new Locale("es", "ES"));
         }
-        // Prefer an installed Spanish masculine voice when the TTS engine exposes one.
+        // Prefer a high-quality Spanish voice, prioritizing local voices and Peru Spanish.
         if (Build.VERSION.SDK_INT >= 21 && textToSpeech.getVoices() != null) {
           Voice preferred = null;
+          int bestScore = -1;
           for (Voice voice : textToSpeech.getVoices()) {
+            if (!"es".equals(voice.getLocale().getLanguage())) continue;
             String name = voice.getName().toLowerCase(Locale.ROOT);
-            boolean spanish = "es".equals(voice.getLocale().getLanguage());
-            boolean masculine = name.contains("male") || name.contains("mascul")
-                || name.contains("-sfb") || name.contains("_m1") || name.contains("-m1");
-            if (spanish && masculine && !voice.isNetworkConnectionRequired()) {
-              preferred = voice;
-              break;
-            }
-            if (spanish && masculine && preferred == null) preferred = voice;
+            int score = voice.getQuality();
+            if (!voice.isNetworkConnectionRequired()) score += 10;
+            if ("PE".equalsIgnoreCase(voice.getLocale().getCountry())) score += 4;
+            if (name.contains("male") || name.contains("mascul") || name.contains("_m1")) score += 2;
+            if (name.contains("neural") || name.contains("premium") || name.contains("enhanced")) score += 3;
+            if (score > bestScore) { bestScore = score; preferred = voice; }
           }
           if (preferred != null) textToSpeech.setVoice(preferred);
         }
-        textToSpeech.setSpeechRate(0.92f);
-        textToSpeech.setPitch(0.82f);
+        // A slightly slower pace and natural pitch improve clarity for worksite announcements.
+        textToSpeech.setSpeechRate(0.88f);
+        textToSpeech.setPitch(0.96f);
         ttsReady = true;
+        if (pendingSpeech != null) {
+          String queued = pendingSpeech;
+          pendingSpeech = null;
+          textToSpeech.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "control_trabajadores_voice");
+        }
       }
     });
     webView = new WebView(this);
@@ -100,7 +107,17 @@ public class MainActivity extends Activity {
         if (ttsReady && textToSpeech != null) {
           if (Build.VERSION.SDK_INT >= 21) textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "control_trabajadores_voice");
           else textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null);
+        } else {
+          pendingSpeech = message;
         }
+      });
+    }
+
+    @JavascriptInterface
+    public void stopSpeech() {
+      runOnUiThread(() -> {
+        pendingSpeech = null;
+        if (textToSpeech != null) textToSpeech.stop();
       });
     }
 
