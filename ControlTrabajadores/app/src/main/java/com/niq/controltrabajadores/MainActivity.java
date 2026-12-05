@@ -20,6 +20,8 @@ import android.util.Base64;
 import android.print.PrintManager;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintAttributes;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import java.io.OutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -28,11 +30,24 @@ public class MainActivity extends Activity {
   private WebView webView;
   private ValueCallback<Uri[]> filePathCallback;
   private static final int FILE_CHOOSER_REQUEST = 4102;
+  private TextToSpeech textToSpeech;
+  private boolean ttsReady = false;
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     getWindow().setStatusBarColor(Color.rgb(18,18,18));
     getWindow().setNavigationBarColor(Color.rgb(18,18,18));
+    textToSpeech = new TextToSpeech(this, status -> {
+      if (status == TextToSpeech.SUCCESS) {
+        int result = textToSpeech.setLanguage(new Locale("es", "PE"));
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+          textToSpeech.setLanguage(new Locale("es", "ES"));
+        }
+        textToSpeech.setSpeechRate(0.95f);
+        textToSpeech.setPitch(0.92f);
+        ttsReady = true;
+      }
+    });
     webView = new WebView(this);
     webView.setBackgroundColor(Color.rgb(18,18,18));
     WebSettings settings = webView.getSettings();
@@ -61,6 +76,17 @@ public class MainActivity extends Activity {
   }
 
   private class PhoneFiles {
+    @JavascriptInterface
+    public void speakText(String message) {
+      if (message == null || message.trim().isEmpty()) return;
+      runOnUiThread(() -> {
+        if (ttsReady && textToSpeech != null) {
+          if (Build.VERSION.SDK_INT >= 21) textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "control_trabajadores_voice");
+          else textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null);
+        }
+      });
+    }
+
     @JavascriptInterface
     public void saveFile(String fileName, String mimeType, String encoded) {
       try {
@@ -119,6 +145,12 @@ public class MainActivity extends Activity {
       filePathCallback.onReceiveValue(results);
       filePathCallback = null;
     }
+  }
+
+  @Override protected void onDestroy() {
+    if (textToSpeech != null) { textToSpeech.stop(); textToSpeech.shutdown(); }
+    if (webView != null) webView.destroy();
+    super.onDestroy();
   }
 
   @Override public void onBackPressed() {
