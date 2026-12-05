@@ -1,7 +1,34 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#171717" android:pathData="M0,0h108v108h-108z" />
-    <path android:fillColor="#F5C400" android:pathData="M18,65c0,-22 16,-39 36,-39s36,17 36,39v7h-72z" />
-    <path android:fillColor="#D5A900" android:pathData="M12,69h84v10c0,5 -4,9 -9,9h-66c-5,0 -9,-4 -9,-9z" />
-    <path android:fillColor="#333333" android:pathData="M49,35h10v25h-10zM39,45h30v9h-30z" />
-    <path android:fillColor="#F5C400" android:pathData="M46,53h16v24h-16z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Fondo oscuro con marco metálico -->
+    <path android:fillColor="#101418" android:pathData="M0,0h108v108h-108z"/>
+    <path android:fillColor="#252D33" android:pathData="M8,8h92v92h-92z"/>
+    <path android:fillColor="#101418" android:pathData="M12,12h84v84h-84z"/>
+
+    <!-- Sombra de la ficha -->
+    <path android:fillColor="#050709" android:pathData="M27,31h54c5,0 9,4 9,9v47c0,5 -4,9 -9,9h-54c-5,0 -9,-4 -9,-9v-47c0,-5 4,-9 9,-9z"/>
+    <!-- Portapapeles metálico -->
+    <path android:fillColor="#68747B" android:pathData="M27,27h54c5,0 9,4 9,9v47c0,5 -4,9 -9,9h-54c-5,0 -9,-4 -9,-9v-47c0,-5 4,-9 9,-9z"/>
+    <path android:fillColor="#E2E8EA" android:pathData="M29,30h50c4,0 7,3 7,7v44c0,4 -3,7 -7,7h-50c-4,0 -7,-3 -7,-7v-44c0,-4 3,-7 7,-7z"/>
+    <path android:fillColor="#20282D" android:pathData="M31,34h46c3,0 5,2 5,5v39c0,3 -2,5 -5,5h-46c-3,0 -5,-2 -5,-5v-39c0,-3 2,-5 5,-5z"/>
+
+    <!-- Broche superior -->
+    <path android:fillColor="#F5C400" android:pathData="M40,24c0,-7 6,-12 14,-12s14,5 14,12v8h-28z"/>
+    <path android:fillColor="#FFE36A" android:pathData="M44,23c0,-5 4,-8 10,-8s10,3 10,8v5h-20z"/>
+
+    <!-- Casco de trabajador -->
+    <path android:fillColor="#B98500" android:pathData="M23,46c1,-15 12,-26 31,-26s30,11 31,26h-62z"/>
+    <path android:fillColor="#F5C400" android:pathData="M26,44c2,-13 12,-21 28,-21s26,8 28,21h-56z"/>
+    <path android:fillColor="#FFE36A" android:pathData="M34,39c4,-8 11,-12 20,-12v17h-29c1,-2 4,-4 9,-5z"/>
+    <path android:fillColor="#D69F00" android:pathData="M18,43h72v7c0,4 -3,7 -7,7h-58c-4,0 -7,-3 -7,-7z"/>
+    <path android:fillColor="#F5C400" android:pathData="M20,42h68v5c0,3 -2,5 -5,5h-58c-3,0 -5,-2 -5,-5z"/>
+
+    <!-- Lista de tareas -->
+    <path android:fillColor="#F5C400" android:pathData="M33,61h6v6h-6zM33,73h6v6h-6z"/>
+    <path android:fillColor="#C7D0D4" android:pathData="M44,62h29v4h-29zM44,74h20v4h-20z"/>
+    <!-- Marca de verificación -->
+    <path android:fillColor="#F5C400" android:pathData="M62,77l5,5 11,-13 5,4 -16,18 -10,-10z"/>
 </vector>
