@@ -44,7 +44,7 @@ final class SupervisorVoice {
                 if (!stopped.get()) play(audio);
             } catch (Throwable error) {
                 new Handler(Looper.getMainLooper()).post(() ->
-                    Toast.makeText(context, "No se pudo iniciar la voz integrada. Revisa los datos del modelo.", Toast.LENGTH_LONG).show());
+                    Toast.makeText(context, "No se pudo iniciar la voz: " + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), Toast.LENGTH_LONG).show());
                 android.util.Log.e("SupervisorVoice", "TTS local error", error);
             }
         });
@@ -68,7 +68,8 @@ final class SupervisorVoice {
         model.setProvider("cpu");
         OfflineTtsConfig config = new OfflineTtsConfig();
         config.setModel(model);
-        tts = new OfflineTts(context.getAssets(), config);
+        // Los modelos ya fueron copiados a filesDir: abrirlos como archivos, no como assets.
+        tts = new OfflineTts(null, config);
         ready = true;
     }
 
