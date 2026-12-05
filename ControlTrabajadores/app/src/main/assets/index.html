@@ -218,8 +218,8 @@ function renderReportTable(rows){
  for(let guard=0;cursor<=last&&guard<370;guard++,cursor.setDate(cursor.getDate()+1))dates.push([cursor.getFullYear(),String(cursor.getMonth()+1).padStart(2,'0'),String(cursor.getDate()).padStart(2,'0')].join('-'));
  const people=db.workers.filter(w=>(!workerFilter||w.id===workerFilter)&&(!groupFilter||(groupFilter==='__none__'?!(w.groupId):w.groupId===groupFilter))),dayNames=['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'];
  let html='<div class="card print-heading"><div style="font-size:18px;font-weight:900">PLANILLA DE ASISTENCIA</div><div class="muted">'+(workerFilter?esc(workerName(workerFilter)):'Todos los trabajadores')+' · Del '+start+' al '+end+'</div></div><div class="card" style="overflow-x:auto"><table class="tally-table" style="border-collapse:collapse;width:100%;min-width:max-content;font-size:11px"><thead><tr><th>TRABAJADOR</th>'+dates.map(d=>'<th>'+dayNames[(new Date(d+'T12:00:00').getDay()+6)%7]+'</th>').join('')+'</tr><tr><th>FECHA</th>'+dates.map(d=>'<th>'+d.slice(8,10)+'/'+d.slice(5,7)+'</th>').join('')+'</tr></thead><tbody>';
- people.forEach(w=>{const at=periodAttendance().filter(a=>a.worker===w.id&&dates.includes(a.date));html+='<tr><th>'+esc(w.name)+'</th>'+dates.map(date=>'<td style="text-align:center;font-weight:900;font-size:15px">'+(at.some(a=>a.date===date)?'/':'')+'</td>').join('')+'</tr>'});
- html+='</tbody></table></div><div class="muted" style="padding:0 8px">/ = trabajador registrado en el tareo · Casilla vacía = no trabajó</div>';
+ people.forEach(w=>{const at=periodAttendance().filter(a=>a.worker===w.id&&dates.includes(a.date));html+='<tr><th>'+esc(w.name)+'</th>'+dates.map(date=>'<td style="text-align:center;font-weight:900;font-size:15px">'+(at.some(a=>a.date===date&&['día','dobla'].includes(String(a.shift).toLowerCase()))?'/':(at.some(a=>a.date===date&&String(a.shift).toLowerCase()==='media tarea')?'½':''))+'</td>').join('')+'</tr>'});
+ html+='</tbody></table></div><div class="muted" style="padding:0 8px">/ = DÍA y/o DOBLA · ½ = solo MEDIA TAREA · Casilla vacía = no trabajó</div>';
  $('reportSummary').innerHTML=html;
 }
 function exportCSV(){say('Preparando la planilla de asistencia');
@@ -232,7 +232,7 @@ function exportCSV(){say('Preparando la planilla de asistencia');
  const people=db.workers.filter(w=>(!workerFilter||w.id===workerFilter)&&(!groupFilter||(groupFilter==='__none__'?!(w.groupId):w.groupId===groupFilter)));
  const dayNames=['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'];
  let lines=[['TRABAJADOR',...dates.map(date=>dayNames[(new Date(date+'T12:00:00').getDay()+6)%7]+' '+date.slice(8,10)+'/'+date.slice(5,7))]];
- people.forEach(w=>{const at=periodAttendance().filter(a=>a.worker===w.id&&dates.includes(a.date));lines.push([w.name,...dates.map(date=>at.some(a=>a.date===date)?'/':'')])});
+ people.forEach(w=>{const at=periodAttendance().filter(a=>a.worker===w.id&&dates.includes(a.date));lines.push([w.name,...dates.map(date=>at.some(a=>a.date===date&&['día','dobla'].includes(String(a.shift).toLowerCase()))?'/':(at.some(a=>a.date===date&&String(a.shift).toLowerCase()==='media tarea')?'½':''))])});
  let csv='\\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\\n');
  sendToPhone(workerFilter?'planilla-individual-'+workerName(workerFilter).replace(/[^a-z0-9]+/gi,'-')+'.csv':(groupFilter?'planilla-contrata-'+(groupFilter==='__none__'?'sin-contrata':groupName(groupFilter)).replace(/[^a-z0-9]+/gi,'-')+'.csv':'planilla-general-todos-los-trabajadores.csv'),'text/csv;charset=utf-8',csv);playUiSound('check');say('Planilla de asistencia generada correctamente')
 }
