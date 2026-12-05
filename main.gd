@@ -651,6 +651,7 @@ func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enem
 	actor.set_meta("anim_right_leg", right_leg)
 	actor.set_meta("anim_phase", randf_range(0.0, TAU))
 	actor.set_meta("anim_shot", 0.0)
+	actor.set_meta("anim_reload", 0.0)
 
 	# Rifle compacto en posición de combate, con culata, cañón y cargador.
 	_add_part(actor, CapsuleMesh.new(), Vector3(0.22, -0.02, -0.48), Vector3(0.42, 0.13, 0.78), dark)
@@ -989,36 +990,44 @@ func _update_character_animations(delta: float) -> void:
 func _animate_actor(actor: Node3D, delta: float, speed: float) -> void:
 	var phase := float(actor.get_meta("anim_phase", 0.0))
 	var moving := speed > 0.45
-	var cadence := 11.5 if speed > PLAYER_SPEED * 0.72 else 8.0
-	phase = fmod(phase + delta * (cadence if moving else 2.0), TAU)
+	var cadence := 13.0 if speed > PLAYER_SPEED * 0.72 else 8.5
+	phase = fmod(phase + delta * (cadence if moving else 2.1), TAU)
 	actor.set_meta("anim_phase", phase)
-	var stride := sin(phase) * (0.72 if moving else 0.035)
-	var counter_stride := sin(phase + PI) * (0.72 if moving else 0.035)
+	var stride := sin(phase) * (0.78 if moving else 0.025)
+	var counter_stride := sin(phase + PI) * (0.78 if moving else 0.025)
 	var shot_time := maxf(0.0, float(actor.get_meta("anim_shot", 0.0)) - delta)
+	var reload_time := maxf(0.0, float(actor.get_meta("anim_reload", 0.0)) - delta)
 	actor.set_meta("anim_shot", shot_time)
-	var shot_pose := 0.0
-	if shot_time > 0.0:
-		shot_pose = sin((shot_time / 0.22) * PI) * 0.18
+	actor.set_meta("anim_reload", reload_time)
+	var shot_pose := sin(clampf(shot_time / 0.24, 0.0, 1.0) * PI) * 0.22
+	var reload_pose := sin(clampf(reload_time / 0.72, 0.0, 1.0) * PI)
+	var is_local := actor == player
+	var is_crouched := is_local and crouching
+	var is_aiming := is_local and aiming
+	var airborne := false
+	if actor is CharacterBody3D:
+		airborne = not (actor as CharacterBody3D).is_on_floor()
+	var crouch_blend := 1.0 if is_crouched else 0.0
+	var jump_blend := 1.0 if airborne else 0.0
+	var aim_pose := -0.30 if is_aiming else 0.0
 	var left_arm := actor.get_meta("anim_left_arm") as Node3D
 	var right_arm := actor.get_meta("anim_right_arm") as Node3D
 	var left_leg := actor.get_meta("anim_left_leg") as Node3D
 	var right_leg := actor.get_meta("anim_right_leg") as Node3D
 	if left_arm != null:
-		left_arm.rotation.x = -stride * 0.48 - shot_pose
-		left_arm.rotation.z = -0.05
+		var target_left := -stride * 0.42 - shot_pose + aim_pose - crouch_blend * 0.12
+		left_arm.rotation.x = lerpf(left_arm.rotation.x, target_left + reload_pose * 0.48, delta * 12.0)
+		left_arm.rotation.z = lerpf(left_arm.rotation.z, -0.05 - reload_pose * 0.12, delta * 10.0)
 	if right_arm != null:
-		right_arm.rotation.x = -counter_stride * 0.48 - shot_pose
-		right_arm.rotation.z = 0.05
+		var target_right := -counter_stride * 0.42 - shot_pose + aim_pose
+		right_arm.rotation.x = lerpf(right_arm.rotation.x, target_right - reload_pose * 0.78, delta * 12.0)
+		right_arm.rotation.z = lerpf(right_arm.rotation.z, 0.05 + reload_pose * 0.18, delta * 10.0)
 	if left_leg != null:
-		left_leg.rotation.x = stride
+		var target_left_leg := stride * (1.0 - crouch_blend * 0.55) + jump_blend * 0.35 + crouch_blend * 0.48
+		left_leg.rotation.x = lerpf(left_leg.rotation.x, target_left_leg, delta * 12.0)
 	if right_leg != null:
-		right_leg.rotation.x = counter_stride
-	# Pequeño movimiento de hombros y cabeza para evitar una postura rígida.
-	var torso := actor.get_node_or_null("AnimationSway") as Node3D
-	if torso == null:
-		torso = Node3D.new()
-		torso.name = "AnimationSway"
-		actor.add_child(torso)
+		var target_right_leg := counter_stride * (1.0 - crouch_blend * 0.55) - jump_blend * 0.35 + crouch_blend * 0.48
+		right_leg.rotation.x = lerpf(right_leg.rotation.x, target_right_leg, delta * 12.0)
 
 func _equip_weapon(kind: String) -> void:
 	weapon_kind = kind
@@ -1049,6 +1058,8 @@ func _equip_weapon(kind: String) -> void:
 
 func _reload_weapon() -> void:
 	if ammo < magazine_size and health > 0:
+		if player != null:
+			player.set_meta("anim_reload", 0.72)
 		ammo = magazine_size
 		status_label.text = "CARGADOR COMPLETO"
 		if reload_audio != null:
@@ -1076,13 +1087,13 @@ func _spawn_combat_effect(effect_position: Vector3, effect_color: Color, effect_
 func _shoot() -> void:
 	if camera == null or player == null or health <= 0 or fire_cooldown > 0.0:
 		return
-	fire_cooldown = weapon_fire_delay
-	if player != null:
-		player.set_meta("anim_shot", 0.22)
-	recoil_amount = minf(recoil_amount + deg_to_rad(1.8 if not aiming else 1.0), deg_to_rad(7.0))
 	if ammo <= 0:
 		status_label.text = "PULSA RECARGAR"
 		return
+	fire_cooldown = weapon_fire_delay
+	if player != null:
+		player.set_meta("anim_shot", 0.24)
+	recoil_amount = minf(recoil_amount + deg_to_rad(1.8 if not aiming else 1.0), deg_to_rad(7.0))
 	ammo -= 1
 	if shot_audio != null:
 		shot_audio.play()
