@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
             String name = voice.getName().toLowerCase(Locale.ROOT); int score = voice.getQuality();
             if (!voice.isNetworkConnectionRequired()) score += 10;
             if ("PE".equalsIgnoreCase(voice.getLocale().getCountry())) score += 4;
-            if (name.contains("male") || name.contains("mascul") || name.contains("_m1")) score += 2;
+            if (name.contains("male") || name.contains("mascul") || name.contains("_m1") || name.contains("man_") || name.contains("david") || name.contains("jorge") || name.contains("pablo") || name.contains("diego")) score += 1000;
             if (name.contains("neural") || name.contains("premium") || name.contains("enhanced")) score += 3;
             if (score > bestScore) { bestScore = score; preferred = voice; }
           }
