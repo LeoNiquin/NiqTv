@@ -13,7 +13,12 @@ var net_send_accumulator := 0.0
 const NET_SEND_INTERVAL := 0.05
 var offline_mode := false
 var health := 100
-var ammo := 30
+var ammo := 12
+var magazine_size := 12
+var weapon_name := "PISTOLA"
+var weapon_damage := 1
+var weapon_fire_delay := 0.32
+var weapon_kind := "pistol"
 var eliminations := 0
 var bots: Array[CharacterBody3D] = []
 var touch_move := Vector2.ZERO
@@ -331,7 +336,10 @@ func _build_pickups() -> void:
 		{"position": Vector3(-22, 0.55, -18), "kind": "ammo"},
 		{"position": Vector3(24, 0.55, 19), "kind": "ammo"},
 		{"position": Vector3(4, 0.55, 25), "kind": "medkit"},
-		{"position": Vector3(-5, 0.55, -25), "kind": "ammo"}
+		{"position": Vector3(-5, 0.55, -25), "kind": "ammo"},
+		{"position": Vector3(-18, 0.65, 3), "kind": "weapon_rifle"},
+		{"position": Vector3(18, 0.65, -20), "kind": "weapon_shotgun"},
+		{"position": Vector3(2, 0.65, 18), "kind": "weapon_smg"}
 	]
 	for item in placements:
 		var pickup := Area3D.new()
@@ -339,23 +347,29 @@ func _build_pickups() -> void:
 		pickup.position = item.position
 		pickup.set_meta("kind", item.kind)
 		var mesh := MeshInstance3D.new()
-		var shape_mesh: PrimitiveMesh = CylinderMesh.new() if item.kind == "medkit" else BoxMesh.new()
+		var is_medkit := item.kind == "medkit"
+		var is_weapon := str(item.kind).begins_with("weapon_")
+		var shape_mesh: PrimitiveMesh = CylinderMesh.new() if is_medkit else (CapsuleMesh.new() if is_weapon else BoxMesh.new())
 		if shape_mesh is CylinderMesh:
 			(shape_mesh as CylinderMesh).top_radius = 0.38
 			(shape_mesh as CylinderMesh).bottom_radius = 0.38
 			(shape_mesh as CylinderMesh).height = 0.65
 		else:
-			(shape_mesh as BoxMesh).size = Vector3(0.62, 0.62, 0.62)
+			if shape_mesh is CapsuleMesh:
+				(shape_mesh as CapsuleMesh).radius = 0.20
+				(shape_mesh as CapsuleMesh).height = 1.0
+			else:
+				(shape_mesh as BoxMesh).size = Vector3(0.62, 0.62, 0.62)
 		mesh.mesh = shape_mesh
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.12, 0.85, 0.36) if item.kind == "medkit" else Color(1.0, 0.68, 0.12)
+		material.albedo_color = Color(0.12, 0.85, 0.36) if is_medkit else (Color(0.20, 0.72, 1.0) if is_weapon else Color(1.0, 0.68, 0.12))
 		material.emission_enabled = true
 		material.emission = material.albedo_color * 0.35
 		mesh.material_override = material
 		pickup.add_child(mesh)
 		var collision := CollisionShape3D.new()
 		var sphere := SphereShape3D.new()
-		sphere.radius = 1.0
+		sphere.radius = 1.35
 		collision.shape = sphere
 		pickup.add_child(collision)
 		pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
@@ -365,15 +379,18 @@ func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
 	if body != player or not is_instance_valid(pickup):
 		return
 	var kind: String = pickup.get_meta("kind", "ammo")
-	if kind == "medkit":
+	if kind.begins_with("weapon_"):
+		var weapon := kind.trim_prefix("weapon_")
+		_equip_weapon(weapon)
+	elif kind == "medkit":
 		if health >= 100:
 			return
 		health = mini(100, health + 35)
 		status_label.text = "BOTIQUÍN · +35 VIDA"
 	else:
-		if ammo >= 30:
+		if ammo >= magazine_size:
 			return
-		ammo = mini(30, ammo + 15)
+		ammo = mini(magazine_size, ammo + 15)
 		status_label.text = "MUNICIÓN · +15 BALAS"
 	if pickup_audio != null:
 		pickup_audio.play()
@@ -442,6 +459,7 @@ func _build_bots() -> void:
 		bot.set_meta("enemy_class", classes[i])
 		bot.set_meta("attack_cooldown", randf_range(0.2, 1.2))
 		bot.set_meta("patrol_angle", randf_range(-PI, PI))
+		bot.set_meta("patrol_timer", randf_range(1.0, 3.0))
 		if bot.position.length() < 10:
 			bot.position.x += 18
 		_build_humanoid(bot, uniforms[i], classes[i], true)
@@ -776,21 +794,39 @@ func _physics_process(delta: float) -> void:
 				continue
 			var to_player := player.global_position - bot.global_position
 			to_player.y = 0
-			var target_direction := to_player.normalized() if to_player.length() > 0.01 else Vector3.ZERO
-			if to_player.length() > 2.2:
-				bot.velocity.x = target_direction.x * BOT_SPEED
-				bot.velocity.z = target_direction.z * BOT_SPEED
-				bot.rotation.y = lerp_angle(bot.rotation.y, atan2(-target_direction.x, -target_direction.z), delta * 5.0)
+			var distance_to_player := to_player.length()
+			var target_direction := to_player.normalized() if distance_to_player > 0.01 else Vector3.ZERO
+			var patrol_timer := maxf(0.0, float(bot.get_meta("patrol_timer", 1.0)) - delta)
+			var patrol_angle := float(bot.get_meta("patrol_angle", 0.0))
+			if distance_to_player <= 34.0:
+				if distance_to_player > 10.0:
+					bot.velocity.x = target_direction.x * BOT_SPEED
+					bot.velocity.z = target_direction.z * BOT_SPEED
+				else:
+					bot.velocity.x = move_toward(bot.velocity.x, 0.0, BOT_SPEED * delta)
+					bot.velocity.z = move_toward(bot.velocity.z, 0.0, BOT_SPEED * delta)
+				if distance_to_player > 0.1:
+					bot.rotation.y = lerp_angle(bot.rotation.y, atan2(-target_direction.x, -target_direction.z), delta * 5.0)
 			else:
-				bot.velocity.x = move_toward(bot.velocity.x, 0.0, BOT_SPEED * delta)
-				bot.velocity.z = move_toward(bot.velocity.z, 0.0, BOT_SPEED * delta)
+				if patrol_timer <= 0.0:
+					patrol_angle = randf_range(-PI, PI)
+					patrol_timer = randf_range(1.5, 3.5)
+				bot.velocity.x = cos(patrol_angle) * BOT_SPEED * 0.45
+				bot.velocity.z = sin(patrol_angle) * BOT_SPEED * 0.45
+				bot.rotation.y = lerp_angle(bot.rotation.y, patrol_angle, delta * 2.0)
+			bot.set_meta("patrol_angle", patrol_angle)
+			bot.set_meta("patrol_timer", patrol_timer)
 			bot.velocity.y -= 22.0 * delta
 			bot.move_and_slide()
 			var attack_timer := maxf(0.0, float(bot.get_meta("attack_cooldown", 1.0)) - delta)
-			if to_player.length() < 2.2 and attack_timer <= 0.0:
+			if distance_to_player < 2.2 and attack_timer <= 0.0:
 				health = max(0, health - 5)
 				status_label.text = "¡%s TE ATACA!" % str(bot.get_meta("enemy_class", "ENEMIGO"))
 				attack_timer = 1.8
+			elif distance_to_player < 18.0 and attack_timer <= 0.0:
+				health = max(0, health - 4)
+				status_label.text = "¡TE DISPARA %s!" % str(bot.get_meta("enemy_class", "ENEMIGO"))
+				attack_timer = randf_range(1.3, 2.0)
 			bot.set_meta("attack_cooldown", attack_timer)
 
 	if fire_requested or Input.is_action_just_pressed("fire"):
@@ -828,9 +864,36 @@ func _apply_player_state(peer_id: int, position: Vector3, yaw: float) -> void:
 	avatar.global_position = avatar.global_position.lerp(position, 0.65)
 	avatar.rotation.y = yaw
 
+func _equip_weapon(kind: String) -> void:
+	weapon_kind = kind
+	match kind:
+		"rifle":
+			weapon_name = "RIFLE"
+			magazine_size = 30
+			weapon_damage = 2
+			weapon_fire_delay = 0.12
+		"shotgun":
+			weapon_name = "ESCOPETA"
+			magazine_size = 8
+			weapon_damage = 3
+			weapon_fire_delay = 0.62
+		"smg":
+			weapon_name = "SUBFUSIL"
+			magazine_size = 32
+			weapon_damage = 1
+			weapon_fire_delay = 0.09
+		_:
+			weapon_name = "PISTOLA"
+			magazine_size = 12
+			weapon_damage = 1
+			weapon_fire_delay = 0.32
+	ammo = magazine_size
+	status_label.text = "ARMA RECOGIDA: " + weapon_name
+	_update_hud()
+
 func _reload_weapon() -> void:
-	if ammo < 30 and health > 0:
-		ammo = 30
+	if ammo < magazine_size and health > 0:
+		ammo = magazine_size
 		status_label.text = "CARGADOR COMPLETO"
 		if reload_audio != null:
 			reload_audio.play()
@@ -857,7 +920,7 @@ func _spawn_combat_effect(effect_position: Vector3, effect_color: Color, effect_
 func _shoot() -> void:
 	if camera == null or player == null or health <= 0 or fire_cooldown > 0.0:
 		return
-	fire_cooldown = 0.22
+	fire_cooldown = weapon_fire_delay
 	recoil_amount = minf(recoil_amount + deg_to_rad(1.8 if not aiming else 1.0), deg_to_rad(7.0))
 	if ammo <= 0:
 		status_label.text = "PULSA RECARGAR"
@@ -876,7 +939,7 @@ func _shoot() -> void:
 		_spawn_combat_effect(hit.position, Color(1.0, 0.38, 0.12), 0.22, 0.16)
 	if hit and hit.collider in bots:
 		var target: CharacterBody3D = hit.collider
-		var remaining_health := int(target.get_meta("health", 2)) - 1
+		var remaining_health := int(target.get_meta("health", 2)) - weapon_damage
 		target.set_meta("health", remaining_health)
 		if hit_audio != null:
 			hit_audio.play()
@@ -898,7 +961,7 @@ func _update_hud() -> void:
 	health_bar.value = health
 	var total_seconds := int(match_elapsed)
 	timer_label.text = "%02d:%02d" % [total_seconds / 60, total_seconds % 60]
-	ammo_label.text = "MUNICIÓN  %02d" % ammo
+	ammo_label.text = "%s  %02d/%02d" % [weapon_name, ammo, magazine_size]
 	_update_minimap()
 	if health <= 0:
 		status_label.text = "TE HAN ELIMINADO · REINICIA LA PARTIDA"
