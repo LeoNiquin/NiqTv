@@ -87,7 +87,7 @@ header{background:linear-gradient(145deg,#343a3e 0%,#202629 45%,#111517 100%);bo
 
 <section id="tarear" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">🛠️</span>Tarear trabajadores</h2></div><div class="card"><div class="field"><label>Contrata / grupo</label><select id="workGroup" onchange="activeGroupId=this.value;renderWorkTaskButtons()"></select></div><div class="field"><label>Fecha de trabajo</label><input id="workDate" type="date"></div><div class="muted">Marca DÍA, DOBLA o MEDIA TAREA. MEDIA TAREA equivale a la mitad del jornal diario.</div><div class="actions"><button class="btn secondary" onclick="openWorkerForSelectedGroup()">＋ Agregar trabajador a esta contrata</button></div></div><div id="workTaskList"></div></section>
 <section id="workdays" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">📅</span>Días trabajados</h2></div><div class="card"><div class="field"><label>Selecciona cómo ver los días trabajados</label><div id="daysWorkerChoices" class="actions"></div></div><div class="field"><label>Desde</label><input type="date" id="daysFrom" onchange="renderWorkdays()"></div><div class="field"><label>Hasta</label><input type="date" id="daysTo" onchange="renderWorkdays()"></div><div class="muted">Los días sin registro quedan en blanco. DÍA cuenta como una tarea y DOBLA como una tarea adicional.</div></div><div id="daysSummary"></div></section><section id="money" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">💰</span>Pagos y adelantos</h2><button class="btn" onclick="openForm('money')">＋ Movimiento</button></div><div id="moneyList"></div></section>
-<section id="reports" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">📊</span>Reportes</h2></div><div class="card"><div class="field"><label>Contrata / grupo</label><select id="reportGroup" onchange="render()"></select></div><div class="field"><label>Trabajador</label><select id="reportWorker"></select></div><div class="field"><label>Desde</label><input type="date" id="fromDate"></div><div class="field"><label>Hasta</label><input type="date" id="toDate"></div><div class="actions"><button class="btn" onclick="exportCSV()">📥 Exportar planilla Excel</button><button class="btn secondary" onclick="printPDF()">📄 Exportar planilla PDF</button><button class="btn secondary" onclick="saveBackup()">💾 Guardar respaldo</button><button class="btn secondary" onclick="$('backupFile').click()">📂 Importar respaldo</button><input id="backupFile" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)"></div><p class="muted">La planilla muestra trabajadores por filas y fechas por columnas. Selecciona “Todos” para la planilla general o un trabajador para la individual. Los respaldos JSON permiten recuperar toda la información.</p></div><div id="reportSummary"></div></section><section id="archives" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">🗄️</span>Tareos cerrados</h2></div><div class="muted">Aquí se conservan los meses cerrados. Puedes revisar sus totales y guardar un respaldo sin alterar el tareo actual.</div><div id="archiveList"></div></section>
+<section id="reports" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">📊</span>Reportes</h2></div><div class="card"><div class="field"><label>Contrata / grupo</label><select id="reportGroup" onchange="render()"></select></div><div class="field"><label>Trabajador</label><select id="reportWorker"></select></div><div class="field"><label>Desde</label><input type="date" id="fromDate"></div><div class="field"><label>Hasta</label><input type="date" id="toDate"></div><div class="actions"><button class="btn" onclick="exportCSV()">📥 Exportar Excel ordenado (.xls)</button><button class="btn secondary" onclick="printPDF()">📄 Exportar planilla PDF</button><button class="btn secondary" onclick="saveBackup()">💾 Guardar respaldo</button><button class="btn secondary" onclick="$('backupFile').click()">📂 Importar respaldo</button><input id="backupFile" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)"></div><p class="muted">La planilla muestra trabajadores por filas y fechas por columnas. Selecciona “Todos” para la planilla general o un trabajador para la individual. Los respaldos JSON permiten recuperar toda la información.</p></div><div id="reportSummary"></div></section><section id="archives" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">🗄️</span>Tareos cerrados</h2></div><div class="muted">Aquí se conservan los meses cerrados. Puedes revisar sus totales y guardar un respaldo sin alterar el tareo actual.</div><div id="archiveList"></div></section>
 </main><footer>CONTROL DE TRABAJADORES · Datos guardados en este dispositivo</footer>
 <div id="modal" class="hidden" style="position:fixed;inset:0;background:#000b;z-index:20;display:grid;place-items:end center;padding:12px"><div class="card" style="width:100%;max-width:600px;max-height:88vh;overflow:auto;margin:0"><div class="row"><h3 id="modalTitle" style="margin:4px 0">Nuevo registro</h3><button class="smallbtn" onclick="closeForm()">Cerrar ✕</button></div><div id="modalBody"></div></div></div>
 <script>
@@ -230,20 +230,47 @@ function renderReportTable(rows){
  html+='</tbody></table></div><div class="card" style="margin-top:8px"><b>TOTAL GENERAL DE TAREAS: '+String(grandTotal).replace('.5',' ½')+'</b></div><div class="muted" style="padding:0 8px">I = DÍA · II = DÍA + DOBLA · ½ = solo MEDIA TAREA · Casilla vacía = no trabajó. El total suma 1 por DÍA, 1 por DOBLA y ½ por MEDIA TAREA.</div>';
  $('reportSummary').innerHTML=html;
 }
-function exportCSV(){say('Preparando la planilla de asistencia');
+function exportCSV(){say('Preparando el archivo Excel');
  const workerFilter=$('reportWorker').value,groupFilter=$('reportGroup').value,from=$('fromDate').value,to=$('toDate').value;
  const inGroup=a=>!groupFilter||(groupFilter==='__none__'?!(db.workers.find(w=>w.id===a.worker)?.groupId):db.workers.find(w=>w.id===a.worker)?.groupId===groupFilter);
- let allDates=periodAttendance().filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&(!from||a.date>=from)&&(!to||a.date<=to)).map(a=>a.date).sort();
+ const records=periodAttendance();
+ let allDates=records.filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&(!from||a.date>=from)&&(!to||a.date<=to)).map(a=>a.date).sort();
  let start=from||allDates[0]||today,end=to||allDates[allDates.length-1]||start;
  if(start>end){alert('Revisa el rango de fechas.');return}
- let dates=[],d=new Date(start+'T12:00:00'),last=new Date(end+'T12:00:00');for(let i=0;d<=last&&i<370;i++,d.setDate(d.getDate()+1))dates.push([d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'));
+ let dates=[],d=new Date(start+'T12:00:00'),last=new Date(end+'T12:00:00');
+ for(let i=0;d<=last&&i<370;i++,d.setDate(d.getDate()+1))dates.push([d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'));
  const people=db.workers.filter(w=>(!workerFilter||w.id===workerFilter)&&(!groupFilter||(groupFilter==='__none__'?!(w.groupId):w.groupId===groupFilter)));
  const dayNames=['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'];
- let lines=[['TRABAJADOR',...dates.map(date=>dayNames[(new Date(date+'T12:00:00').getDay()+6)%7]+' '+date.slice(8,10)+'/'+date.slice(5,7)),'TOTAL TAREAS']];let grandTotal=0;
- people.forEach(w=>{const at=periodAttendance().filter(a=>a.worker===w.id&&dates.includes(a.date)),total=attendanceTaskTotal(at);grandTotal+=total;lines.push([w.name,...dates.map(date=>attendanceMarkForDate(at,date)),total])});
- lines.push(['TOTAL GENERAL',...dates.map(date=>attendanceTaskTotal(periodAttendance().filter(a=>dates.includes(a.date)&&(!workerFilter||a.worker===workerFilter)&&(!groupFilter||(groupFilter==='__none__'?!(db.workers.find(w=>w.id===a.worker)?.groupId):db.workers.find(w=>w.id===a.worker)?.groupId===groupFilter))&&a.date===date))),grandTotal]);
- let csv='\\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\\n');
- sendToPhone(workerFilter?'planilla-individual-'+workerName(workerFilter).replace(/[^a-z0-9]+/gi,'-')+'.csv':(groupFilter?'planilla-contrata-'+(groupFilter==='__none__'?'sin-contrata':groupName(groupFilter)).replace(/[^a-z0-9]+/gi,'-')+'.csv':'planilla-general-todos-los-trabajadores.csv'),'text/csv;charset=utf-8',csv);playUiSound('check');say('Planilla de asistencia generada correctamente')
+ const title=workerFilter?workerName(workerFilter):(groupFilter?(groupFilter==='__none__'?'Sin contrata':groupName(groupFilter)):'Todos los trabajadores');
+ const cell=(v,cls)=>'<td class="'+(cls||'')+'">'+esc(String(v??''))+'</td>';
+ let html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>'+
+ 'body{font-family:Arial,sans-serif;color:#20252b}table{border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt}td,th{border:1px solid #aeb7c2;padding:6px 8px;text-align:center;vertical-align:middle}'+
+ '.title{font-size:16pt;font-weight:bold;background:#20252b;color:#fff;text-align:left;padding:12px}'+
+ '.subtitle{font-size:10pt;background:#f1f3f5;color:#333;text-align:left;padding:8px}'+
+ '.head{background:#f5c400;color:#171717;font-weight:bold}'+
+ '.worker{text-align:left;font-weight:bold;white-space:nowrap;background:#f1f3f5}'+
+ '.mark{font-weight:bold;font-size:12pt}'+
+ '.total{font-weight:bold;background:#fff2b3}'+
+ '.grand{font-weight:bold;background:#e3e8ed}'+
+ '.legend{border:0;text-align:left;padding:8px 2px;font-size:9pt}'+
+ '</style></head><body><table><colgroup><col style="width:190px">'+dates.map(()=>'<col style="width:58px">').join('')+'<col style="width:95px"></colgroup>'+
+ '<tr><td class="title" colspan="'+(dates.length+2)+'">PLANILLA DE ASISTENCIA Y TAREO</td></tr>'+
+ '<tr><td class="subtitle" colspan="'+(dates.length+2)+'">'+esc(title)+' · Desde '+esc(start)+' hasta '+esc(end)+'</td></tr>'+
+ '<tr><th class="head">TRABAJADOR</th>'+dates.map(date=>'<th class="head">'+dayNames[(new Date(date+'T12:00:00').getDay()+6)%7]+'</th>').join('')+'<th class="head">TOTAL TAREAS</th></tr>'+
+ '<tr><th class="head">NOMBRE</th>'+dates.map(date=>'<th class="head">'+date.slice(8,10)+'/'+date.slice(5,7)+'</th>').join('')+'<th class="head">TAREAS</th></tr>';
+ let grandTotal=0;
+ people.forEach((w,index)=>{
+  const at=records.filter(a=>a.worker===w.id&&dates.includes(a.date));
+  const total=attendanceTaskTotal(at);grandTotal+=total;
+  html+='<tr>'+cell(w.name,'worker')+dates.map(date=>cell(attendanceMarkForDate(at,date),'mark')).join('')+cell(total,'total')+'</tr>';
+ });
+ const dayTotals=dates.map(date=>attendanceTaskTotal(records.filter(a=>a.date===date&&(!workerFilter||a.worker===workerFilter)&&inGroup(a))));
+ html+='<tr>'+cell('TOTAL GENERAL','grand')+dayTotals.map(v=>cell(v,'grand')).join('')+cell(grandTotal,'grand')+'</tr>';
+ html+='<tr><td class="legend" colspan="'+(dates.length+2)+'">LEYENDA: I = DÍA · II = DÍA + DOBLA · ½ = solo MEDIA TAREA · Casilla vacía = no trabajó. Cada DÍA y DOBLA suma 1 tarea; MEDIA TAREA suma ½.</td></tr></table></body></html>';
+ const file='\ufeff'+html;
+ const safe=title.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ sendToPhone('planilla-'+safe+'.xls','application/vnd.ms-excel;charset=utf-8',file);
+ playUiSound('check');say('Archivo Excel ordenado generado correctamente')
 }
 function saveBackup(){let backup={app:'Control de trabajadores',version:1,exportedAt:new Date().toISOString(),data:db};sendToPhone('respaldo-control-trabajadores.json','application/json',JSON.stringify(backup,null,2));playUiSound('check');say('Respaldo preparado para guardar en el teléfono')}
 function importBackup(event){
