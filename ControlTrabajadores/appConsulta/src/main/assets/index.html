@@ -15,7 +15,7 @@
 const SUPABASE_URL="https://chsnjvcrcicqjgmwodhr.supabase.co";
 const SUPABASE_KEY="sb_publishable_kBBWZu2k-73Q1LzBzDV19Q_klxNBwLS";
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let snapshot={workers:[],attendance:[]};
+let snapshot={workers:[],groups:[],attendance:[]};
 const $=id=>document.getElementById(id);
 function userEmail(){const u=$('username').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g,'');return u+'@controltrabajadores.app'}
 function msg(t,error=false){$('authMsg').textContent=t;$('authMsg').className=error?'error':'muted'}
@@ -23,7 +23,7 @@ async function login(){try{const {data,error}=await client.auth.signInWithPasswo
 async function register(){try{if($('username').value.trim().length<3)throw new Error('El usuario debe tener al menos 3 caracteres.');if($('password').value.length<6)throw new Error('La contraseña debe tener al menos 6 caracteres.');const {data,error}=await client.auth.signUp({email:userEmail(),password:$('password').value});if(error)throw error;if(!data.session){msg('Cuenta creada. Si Supabase solicita confirmación de correo, desactiva Confirm email en Authentication → Providers → Email para este acceso por usuario.');return}await enterApp()}catch(e){msg(e.message||'No se pudo crear la cuenta',true)}}
 async function enterApp(){$('auth').classList.add('hidden');$('app').classList.remove('hidden');await refreshData()}
 async function logout(){await client.auth.signOut();$('app').classList.add('hidden');$('auth').classList.remove('hidden')}
-function normalizePayload(p){if(!p||typeof p!=='object')return {workers:[],attendance:[]};return {workers:Array.isArray(p.workers)?p.workers:[],attendance:Array.isArray(p.attendance)?p.attendance:[]}}
+function normalizePayload(p){if(!p||typeof p!=='object')return {workers:[],attendance:[]};return {workers:Array.isArray(p.workers)?p.workers:[],groups:Array.isArray(p.groups)?p.groups:[],attendance:Array.isArray(p.attendance)?p.attendance:[]}}
 async function refreshData(){ $('syncStatus').textContent='Sincronizando…';try{const {data,error}=await client.from('tareo_publicado').select('payload,updated_at').eq('id',1).maybeSingle();if(error)throw error;if(data&&data.payload){snapshot=normalizePayload(data.payload);localStorage.setItem('tareo_snapshot',JSON.stringify(snapshot));$('syncStatus').textContent='Actualizado: '+new Date(data.updated_at).toLocaleString('es-PE');}else{$('syncStatus').textContent='Aún no hay tareos publicados.'}render()}catch(e){const cached=localStorage.getItem('tareo_snapshot');if(cached)snapshot=normalizePayload(JSON.parse(cached));$('syncStatus').textContent=navigator.onLine?'No se pudo sincronizar; mostrando último registro guardado.':'Sin internet; mostrando último registro guardado.';render()}}
 function dateOK(d){return (!$('fromDate').value||d>=$('fromDate').value)&&(!$('toDate').value||d<=$('toDate').value)}
 function markFor(rows,date){const r=rows.filter(x=>x.date===date);const day=r.some(x=>['día','dia'].includes(String(x.type||x.shift||'').toLowerCase()));const dbl=r.some(x=>String(x.type||x.shift||'').toLowerCase()==='dobla');const half=r.some(x=>String(x.type||x.shift||'').toLowerCase().includes('media'));return day&&dbl?'II':day?'I':half?'½':dbl?'II':''}
