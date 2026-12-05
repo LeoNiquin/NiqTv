@@ -10,7 +10,6 @@ import android.os.Looper;
 import android.widget.Toast;
 
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
-import com.k2fsa.sherpa.onnx.GenerationConfig;
 import com.k2fsa.sherpa.onnx.OfflineTts;
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig;
@@ -42,21 +41,7 @@ final class SupervisorVoice {
                 if (failed || stopped.get()) return;
                 if (!ready) initialize();
                 if (stopped.get()) return;
-                Object phonemes = phonemize(text, tts.lang());
-                try {
-                    int count = (Integer) phonemes.getClass().getMethod("getNumSentences").invoke(phonemes);
-                    int[][] codes = new int[count][];
-                    java.lang.reflect.Method getPhonemes = phonemes.getClass().getMethod("getPhonemes", int.class);
-                    for (int i = 0; i < count; i++) codes[i] = (int[]) getPhonemes.invoke(phonemes, i);
-                    GenerationConfig generation = new GenerationConfig();
-                    generation.setSid(0);
-                    generation.setSpeed(0.94f);
-                    generation.setPhonemeCodepoints(codes);
-                    GeneratedAudio audio = tts.generateWithConfig("", generation);
-                    if (!stopped.get()) play(audio);
-                } finally {
-                    try { phonemes.getClass().getMethod("close").invoke(phonemes); } catch (Exception ignored) {}
-                }
+                GeneratedAudio audio = tts.generate(text, 0, 0.94f);
                 if (!stopped.get()) play(audio);
             } catch (Throwable error) {
                 failed = true;
@@ -73,11 +58,10 @@ final class SupervisorVoice {
         if (!dir.exists() && !dir.mkdirs()) throw new Exception("No se pudo crear la carpeta de voz");
         copyAssetIfMissing("supervisor_voice/es_ES-davefx-medium.onnx", new File(dir, "es_ES-davefx-medium.onnx"));
         copyAssetIfMissing("supervisor_voice/tokens.txt", new File(dir, "tokens.txt"));
-        Class<?> api = Class.forName("com.github.csukuangfj.piper.phonemize.PiperPhonemizeKt");
-        api.getMethod("piperPhonemizeInitialize", Context.class).invoke(null, context);
         OfflineTtsVitsModelConfig vits = new OfflineTtsVitsModelConfig();
         vits.setModel(new File(dir, "es_ES-davefx-medium.onnx").getAbsolutePath());
         vits.setTokens(new File(dir, "tokens.txt").getAbsolutePath());
+        vits.setDataDir(new File(dir, "espeak-ng-data").getAbsolutePath());
         OfflineTtsModelConfig model = new OfflineTtsModelConfig();
         model.setVits(vits);
         model.setNumThreads(2);
@@ -87,14 +71,6 @@ final class SupervisorVoice {
         config.setModel(model);
         tts = new OfflineTts(context.getAssets(), config);
         ready = true;
-    }
-
-    private Object phonemize(String text, String language) throws Exception {
-        Class<?> api = Class.forName("com.github.csukuangfj.piper.phonemize.PiperPhonemizeKt");
-        java.lang.reflect.Method method = api.getMethod("piperPhonemizeText", String.class, String.class);
-        Object result = method.invoke(null, text, language == null || language.isEmpty() ? "es" : language);
-        if (result == null) throw new Exception("No se pudo convertir el texto a fonemas");
-        return result;
     }
 
     private void copyAssetIfMissing(String asset, File destination) throws Exception {
