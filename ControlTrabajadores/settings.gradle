@@ -16,4 +16,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'ControlTrabajadores'
-include ':app'
+include ':app', ':appConsulta'
