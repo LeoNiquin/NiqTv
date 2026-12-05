@@ -115,6 +115,7 @@ function addGroup(){let name=$('fGroupName').value.trim();if(!name){alert('Escri
 function addWorker(){let name=$('fName').value.trim(),groupId=$('fGroup').value,dailyRate=Number($('fDailyRate').value);if(!name){alert('Escribe el nombre.');return}if(!groupId||!db.groups.some(g=>g.id===groupId)){alert('Selecciona una contrata válida.');return}if(!Number.isFinite(dailyRate)||dailyRate<0){alert('Ingresa un sueldo diario válido.');return}db.workers.push({id:id(),name,phone:$('fPhone').value.trim(),groupId,dailyRate});activeGroupId=groupId;closeForm();playUiSound('check');say(name+' agregado con sueldo diario de '+money(dailyRate));save()}
 function editDailyRate(workerId){const w=db.workers.find(x=>x.id===workerId);if(!w)return;$('modalTitle').textContent='Sueldo diario';$('modalBody').innerHTML='<p class="muted">'+esc(w.name)+'</p><div class="field"><label>Sueldo por día completo (S/)</label><input id="editDailyRate" type="number" min="0" step="0.01" value="'+Number(w.dailyRate||0).toFixed(2)+'"></div><p class="muted">El cambio se aplicará a los nuevos tareos. Los registros anteriores conservan su sueldo.</p><div class="actions"><button class="btn" onclick="saveDailyRate(\''+workerId+'\')">Guardar sueldo</button><button class="btn secondary" onclick="closeForm()">Cancelar</button></div>';$('modal').classList.remove('hidden')}
 function saveDailyRate(workerId){const w=db.workers.find(x=>x.id===workerId),rate=Number($('editDailyRate').value);if(!w||!Number.isFinite(rate)||rate<0){alert('Ingresa un sueldo diario válido.');return}w.dailyRate=rate;closeForm();save();say('Sueldo diario actualizado para '+w.name)}
+function periodAttendance(){return [...db.attendance,...db.workerClosures.flatMap(c=>c.attendance||[])]}
 function attendanceUnits(rows){return rows.reduce((sum,a)=>sum+(String(a.shift).toLowerCase()==='media tarea'?.5:1),0)}
 function formatAttendanceUnits(value){const whole=Math.floor(value),fraction=Math.round((value-whole)*2)/2;return fraction===.5?(whole?whole+' ½':'½'):String(whole+fraction)}
 function attendanceEarnings(rows,worker){return rows.reduce((sum,a)=>sum+Number(a.dailyRate??worker?.dailyRate??0)*(String(a.shift).toLowerCase()==='media tarea'?.5:1),0)}
@@ -148,7 +149,7 @@ function renderWorkdays(){
  const chosen=daysWorkerFilter,from=$('daysFrom').value,to=$('daysTo').value;
  const people=db.workers.filter(w=>!chosen||w.id===chosen);
  $('daysSummary').innerHTML=people.map((w,index)=>{
-  const rows=db.attendance.filter(a=>a.worker===w.id&&(!from||a.date>=from)&&(!to||a.date<=to)).sort((a,b)=>a.date.localeCompare(b.date));
+  const rows=periodAttendance().filter(a=>a.worker===w.id&&(!from||a.date>=from)&&(!to||a.date<=to)).sort((a,b)=>a.date.localeCompare(b.date));
   const dates=[...new Set(rows.map(a=>a.date))];
   const day=rows.filter(a=>String(a.shift).toLowerCase()==='día').length;
   const dobla=rows.filter(a=>String(a.shift).toLowerCase()==='dobla').length;
@@ -210,7 +211,7 @@ function sendToPhone(name,mime,content){if(!window.Android||!Android.saveFile){a
 function renderReportTable(rows){
  const workerFilter=$('reportWorker').value,groupFilter=$('reportGroup').value,from=$('fromDate').value,to=$('toDate').value;
  const inGroup=a=>!groupFilter||(groupFilter==='__none__'?!(db.workers.find(w=>w.id===a.worker)?.groupId):db.workers.find(w=>w.id===a.worker)?.groupId===groupFilter);
- let allDates=db.attendance.filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&(!from||a.date>=from)&&(!to||a.date<=to)).map(a=>a.date).sort();
+ let allDates=periodAttendance().filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&(!from||a.date>=from)&&(!to||a.date<=to)).map(a=>a.date).sort();
  let start=from||allDates[0]||today,end=to||allDates[allDates.length-1]||start;
  if(start>end){$('reportSummary').innerHTML='<div class="empty">La fecha Desde no puede ser posterior a Hasta.</div>';return}
  let dates=[],cursor=new Date(start+'T12:00:00'),last=new Date(end+'T12:00:00');
@@ -218,21 +219,21 @@ function renderReportTable(rows){
  const people=db.workers.filter(w=>(!workerFilter||w.id===workerFilter)&&(!groupFilter||(groupFilter==='__none__'?!(w.groupId):w.groupId===groupFilter))),dayNames=['D','L','M','M','J','V','S'];
  let html='<div class="card print-heading"><div style="font-size:18px;font-weight:900">PLANILLA DE TAREO</div><div class="muted">'+(workerFilter?esc(workerName(workerFilter)):'Todos los trabajadores')+' · '+start+' al '+end+'</div></div><div class="card" style="overflow-x:auto"><table class="tally-table" style="border-collapse:collapse;width:100%;min-width:max-content;font-size:11px"><thead><tr><th rowspan="2">TRABAJADOR</th>'+dates.map(d=>'<th>'+dayNames[new Date(d+'T12:00:00').getDay()]+'</th>').join('')+'<th rowspan="2">DÍA</th><th rowspan="2">DOBLA</th><th rowspan="2">TOTAL</th></tr><tr>'+dates.map(d=>'<th>'+d.slice(8,10)+'</th>').join('')+'</tr></thead><tbody>';
  let grandDay=0,grandDobla=0;
- people.forEach(w=>{let at=db.attendance.filter(a=>a.worker===w.id&&dates.includes(a.date)),d=at.filter(a=>String(a.shift).toLowerCase()==='día').length,b=at.filter(a=>String(a.shift).toLowerCase()==='dobla').length;grandDay+=d;grandDobla+=b;html+='<tr><th>'+esc(w.name)+'</th>'+dates.map(date=>{let sh=at.filter(a=>a.date===date).map(a=>String(a.shift).toLowerCase());return '<td>'+(sh.includes('día')?'●':'')+(sh.includes('dobla')?' ◉':'')+'</td>'}).join('')+'<td>'+d+'</td><td>'+b+'</td><td><b>'+(d+b)+'</b></td></tr>'});
- html+='<tr class="total-row"><th>TOTAL GENERAL</th>'+dates.map(date=>{let at=db.attendance.filter(a=>(!workerFilter||a.worker===workerFilter)&&a.date===date);return '<td><b>'+(at.length||'')+'</b></td>'}).join('')+'<td>'+grandDay+'</td><td>'+grandDobla+'</td><td>'+(grandDay+grandDobla)+'</td></tr></tbody></table></div><div class="muted" style="padding:0 8px">● DÍA · ◉ DOBLA · Casilla vacía: no trabajó</div>';
+ let grandHalf=0;people.forEach(w=>{let at=periodAttendance().filter(a=>a.worker===w.id&&dates.includes(a.date)),d=at.filter(a=>String(a.shift).toLowerCase()==='día').length,b=at.filter(a=>String(a.shift).toLowerCase()==='dobla').length,h=at.filter(a=>String(a.shift).toLowerCase()==='media tarea').length;grandDay+=d;grandDobla+=b;grandHalf+=h;const total=d+b+h*.5;html+='<tr><th>'+esc(w.name)+'</th>'+dates.map(date=>{let sh=at.filter(a=>a.date===date).map(a=>String(a.shift).toLowerCase());return '<td>'+(sh.includes('día')?'●':'')+(sh.includes('dobla')?' ◉':'')+(sh.includes('media tarea')?' ½':'')+'</td>'}).join('')+'<td>'+d+'</td><td>'+b+'</td><td>'+h+'</td><td><b>'+formatAttendanceUnits(total)+'</b></td></tr>'});
+ html+='<tr class="total-row"><th>TOTAL GENERAL</th>'+dates.map(date=>{let at=periodAttendance().filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&a.date===date);return '<td><b>'+(at.length||'')+'</b></td>'}).join('')+'<td>'+grandDay+'</td><td>'+grandDobla+'</td><td>'+grandHalf+'</td><td>'+formatAttendanceUnits(grandDay+grandDobla+grandHalf*.5)+'</td></tr></tbody></table></div><div class="muted" style="padding:0 8px">● DÍA · ◉ DOBLA · ½ MEDIA TAREA · Casilla vacía: no trabajó</div>';
  $('reportSummary').innerHTML=html;
 }
 function exportCSV(){say('Preparando el reporte de tareo');
  const workerFilter=$('reportWorker').value,groupFilter=$('reportGroup').value,from=$('fromDate').value,to=$('toDate').value;
  const inGroup=a=>!groupFilter||(groupFilter==='__none__'?!(db.workers.find(w=>w.id===a.worker)?.groupId):db.workers.find(w=>w.id===a.worker)?.groupId===groupFilter);
- let allDates=db.attendance.filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&(!from||a.date>=from)&&(!to||a.date<=to)).map(a=>a.date).sort();
+ let allDates=periodAttendance().filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&(!from||a.date>=from)&&(!to||a.date<=to)).map(a=>a.date).sort();
  let start=from||allDates[0]||today,end=to||allDates[allDates.length-1]||start;
  if(start>end){alert('Revisa el rango de fechas.');return}
  let dates=[],d=new Date(start+'T12:00:00'),last=new Date(end+'T12:00:00');for(let i=0;d<=last&&i<370;i++,d.setDate(d.getDate()+1))dates.push(d.toISOString().slice(0,10));
  const people=db.workers.filter(w=>(!workerFilter||w.id===workerFilter)&&(!groupFilter||(groupFilter==='__none__'?!(w.groupId):w.groupId===groupFilter)));
- let lines=[['TRABAJADOR',...dates.map(x=>x.slice(8,10)+'/'+x.slice(5,7)),'DÍA','DOBLA','TOTAL']],gd=0,gb=0;
- people.forEach(w=>{let at=db.attendance.filter(a=>a.worker===w.id&&dates.includes(a.date)),day=at.filter(a=>String(a.shift).toLowerCase()==='día').length,dobla=at.filter(a=>String(a.shift).toLowerCase()==='dobla').length;gd+=day;gb+=dobla;lines.push([w.name,...dates.map(date=>{let sh=at.filter(a=>a.date===date).map(a=>String(a.shift).toLowerCase());return (sh.includes('día')?'D':'')+(sh.includes('dobla')?'+B':'')}),day,dobla,day+dobla])});
- lines.push(['TOTAL GENERAL',...dates.map(date=>db.attendance.filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&a.date===date).length),gd,gb,gd+gb]);
+ let lines=[['TRABAJADOR',...dates.map(x=>x.slice(8,10)+'/'+x.slice(5,7)),'DÍA','DOBLA','MEDIA TAREA','TOTAL']],gd=0,gb=0,gh=0;
+ people.forEach(w=>{let at=periodAttendance().filter(a=>a.worker===w.id&&dates.includes(a.date)),day=at.filter(a=>String(a.shift).toLowerCase()==='día').length,dobla=at.filter(a=>String(a.shift).toLowerCase()==='dobla').length,half=at.filter(a=>String(a.shift).toLowerCase()==='media tarea').length;gd+=day;gb+=dobla;gh+=half;lines.push([w.name,...dates.map(date=>{let sh=at.filter(a=>a.date===date).map(a=>String(a.shift).toLowerCase());return (sh.includes('día')?'D':'')+(sh.includes('dobla')?'+B':'')+(sh.includes('media tarea')?'+½':'')}),day,dobla,half,formatAttendanceUnits(day+dobla+half*.5)])});
+ lines.push(['TOTAL GENERAL',...dates.map(date=>periodAttendance().filter(a=>(!workerFilter||a.worker===workerFilter)&&inGroup(a)&&a.date===date).length),gd,gb,gh,formatAttendanceUnits(gd+gb+gh*.5)]);
  let csv='\ufeff'+lines.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
  sendToPhone(workerFilter?'planilla-individual-'+workerName(workerFilter).replace(/[^a-z0-9]+/gi,'-')+'.csv':(groupFilter?'planilla-contrata-'+(groupFilter==='__none__'?'sin-contrata':groupName(groupFilter)).replace(/[^a-z0-9]+/gi,'-')+'.csv':'planilla-general-todos-los-trabajadores.csv'),'text/csv;charset=utf-8',csv);playUiSound('check');say('Reporte Excel generado correctamente')
 }
