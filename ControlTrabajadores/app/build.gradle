@@ -4,7 +4,7 @@ android {
     namespace 'com.niq.controltrabajadores'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.niq.controltrabajadores'
+        applicationId 'com.niq.controltrabajadores.adminsync'
         minSdk 23
         targetSdk 35
         versionCode 1
