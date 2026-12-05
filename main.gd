@@ -615,24 +615,42 @@ func _build_humanoid(actor: Node3D, uniform_color: Color, tag_text: String, enem
 	# Brazos articulados: hombro, brazo superior, codo, antebrazo y guante.
 	_add_part(actor, SphereMesh.new(), Vector3(-0.36, 0.48, 0), Vector3(0.23, 0.24, 0.23), armor)
 	_add_part(actor, SphereMesh.new(), Vector3(0.36, 0.48, 0), Vector3(0.23, 0.24, 0.23), armor)
-	_add_capsule_segment(actor, Vector3(-0.39, 0.43, 0), Vector3(-0.53, 0.05, -0.08), 0.135, uniform)
-	_add_capsule_segment(actor, Vector3(0.39, 0.43, 0), Vector3(0.53, 0.05, -0.08), 0.135, uniform)
-	_add_part(actor, SphereMesh.new(), Vector3(-0.53, 0.05, -0.08), Vector3(0.15, 0.15, 0.15), dark)
-	_add_part(actor, SphereMesh.new(), Vector3(0.53, 0.05, -0.08), Vector3(0.15, 0.15, 0.15), dark)
-	_add_capsule_segment(actor, Vector3(-0.53, 0.05, -0.08), Vector3(-0.39, -0.22, -0.34), 0.115, uniform)
-	_add_capsule_segment(actor, Vector3(0.53, 0.05, -0.08), Vector3(0.30, -0.12, -0.42), 0.115, uniform)
-	_add_part(actor, SphereMesh.new(), Vector3(-0.39, -0.22, -0.34), Vector3(0.13, 0.12, 0.13), dark)
-	_add_part(actor, SphereMesh.new(), Vector3(0.30, -0.12, -0.42), Vector3(0.13, 0.12, 0.13), dark)
+	# Brazos montados sobre pivotes para animar el balanceo al correr.
+	var left_arm := Node3D.new()
+	left_arm.position = Vector3(-0.39, 0.43, 0)
+	actor.add_child(left_arm)
+	_add_capsule_segment(left_arm, Vector3.ZERO, Vector3(-0.14, -0.38, -0.08), 0.135, uniform)
+	_add_capsule_segment(left_arm, Vector3(-0.14, -0.38, -0.08), Vector3(0.0, -0.65, -0.34), 0.115, uniform)
+	_add_part(left_arm, SphereMesh.new(), Vector3(0.0, -0.65, -0.34), Vector3(0.13, 0.12, 0.13), dark)
+	var right_arm := Node3D.new()
+	right_arm.position = Vector3(0.39, 0.43, 0)
+	actor.add_child(right_arm)
+	_add_capsule_segment(right_arm, Vector3.ZERO, Vector3(0.14, -0.38, -0.08), 0.135, uniform)
+	_add_capsule_segment(right_arm, Vector3(0.14, -0.38, -0.08), Vector3(-0.09, -0.55, -0.42), 0.115, uniform)
+	_add_part(right_arm, SphereMesh.new(), Vector3(-0.09, -0.55, -0.42), Vector3(0.13, 0.12, 0.13), dark)
 
 	# Piernas separadas con muslos, rodilleras, pantorrillas y botas.
-	_add_capsule_segment(actor, Vector3(-0.19, -0.30, 0), Vector3(-0.22, -0.67, -0.015), 0.155, dark)
-	_add_capsule_segment(actor, Vector3(0.19, -0.30, 0), Vector3(0.22, -0.67, -0.015), 0.155, dark)
-	_add_part(actor, SphereMesh.new(), Vector3(-0.22, -0.67, -0.035), Vector3(0.17, 0.16, 0.17), armor)
-	_add_part(actor, SphereMesh.new(), Vector3(0.22, -0.67, -0.035), Vector3(0.17, 0.16, 0.17), armor)
-	_add_capsule_segment(actor, Vector3(-0.22, -0.68, 0), Vector3(-0.23, -0.99, -0.035), 0.125, uniform)
-	_add_capsule_segment(actor, Vector3(0.22, -0.68, 0), Vector3(0.23, -0.99, -0.035), 0.125, uniform)
-	_add_part(actor, CapsuleMesh.new(), Vector3(-0.23, -1.00, -0.12), Vector3(0.78, 0.42, 0.95), dark)
-	_add_part(actor, CapsuleMesh.new(), Vector3(0.23, -1.00, -0.12), Vector3(0.78, 0.42, 0.95), dark)
+	# Piernas con pivotes independientes: ciclo alternado de carrera.
+	var left_leg := Node3D.new()
+	left_leg.position = Vector3(-0.19, -0.30, 0)
+	actor.add_child(left_leg)
+	_add_capsule_segment(left_leg, Vector3.ZERO, Vector3(-0.03, -0.37, -0.015), 0.155, dark)
+	_add_part(left_leg, SphereMesh.new(), Vector3(-0.03, -0.37, -0.035), Vector3(0.17, 0.16, 0.17), armor)
+	_add_capsule_segment(left_leg, Vector3(-0.03, -0.37, -0.015), Vector3(-0.04, -0.69, -0.035), 0.125, uniform)
+	_add_part(left_leg, CapsuleMesh.new(), Vector3(-0.04, -0.70, -0.12), Vector3(0.78, 0.42, 0.95), dark)
+	var right_leg := Node3D.new()
+	right_leg.position = Vector3(0.19, -0.30, 0)
+	actor.add_child(right_leg)
+	_add_capsule_segment(right_leg, Vector3.ZERO, Vector3(0.03, -0.37, -0.015), 0.155, dark)
+	_add_part(right_leg, SphereMesh.new(), Vector3(0.03, -0.37, -0.035), Vector3(0.17, 0.16, 0.17), armor)
+	_add_capsule_segment(right_leg, Vector3(0.03, -0.37, -0.015), Vector3(0.04, -0.69, -0.035), 0.125, uniform)
+	_add_part(right_leg, CapsuleMesh.new(), Vector3(0.04, -0.70, -0.12), Vector3(0.78, 0.42, 0.95), dark)
+	actor.set_meta("anim_left_arm", left_arm)
+	actor.set_meta("anim_right_arm", right_arm)
+	actor.set_meta("anim_left_leg", left_leg)
+	actor.set_meta("anim_right_leg", right_leg)
+	actor.set_meta("anim_phase", randf_range(0.0, TAU))
+	actor.set_meta("anim_shot", 0.0)
 
 	# Rifle compacto en posición de combate, con culata, cañón y cargador.
 	_add_part(actor, CapsuleMesh.new(), Vector3(0.22, -0.02, -0.48), Vector3(0.42, 0.13, 0.78), dark)
@@ -935,6 +953,7 @@ func _physics_process(delta: float) -> void:
 		recoil_amount = move_toward(recoil_amount, 0.0, delta * deg_to_rad(24.0))
 		camera.rotation.x = clampf(camera_pitch - recoil_amount, deg_to_rad(-60), deg_to_rad(15))
 		camera.fov = lerpf(camera.fov, 54.0 if aiming else 76.0, delta * 8.0)
+	_update_character_animations(delta)
 	_update_hud()
 
 @rpc("any_peer", "call_remote", "unreliable")
@@ -959,6 +978,47 @@ func _apply_player_state(peer_id: int, position: Vector3, yaw: float) -> void:
 	var avatar: CharacterBody3D = network_players[peer_id]
 	avatar.global_position = avatar.global_position.lerp(position, 0.65)
 	avatar.rotation.y = yaw
+
+func _update_character_animations(delta: float) -> void:
+	if player != null and is_instance_valid(player):
+		_animate_actor(player, delta, Vector2(player.velocity.x, player.velocity.z).length())
+	for bot in bots:
+		if is_instance_valid(bot):
+			_animate_actor(bot, delta, Vector2(bot.velocity.x, bot.velocity.z).length())
+
+func _animate_actor(actor: Node3D, delta: float, speed: float) -> void:
+	var phase := float(actor.get_meta("anim_phase", 0.0))
+	var moving := speed > 0.45
+	var cadence := 11.5 if speed > PLAYER_SPEED * 0.72 else 8.0
+	phase = fmod(phase + delta * (cadence if moving else 2.0), TAU)
+	actor.set_meta("anim_phase", phase)
+	var stride := sin(phase) * (0.72 if moving else 0.035)
+	var counter_stride := sin(phase + PI) * (0.72 if moving else 0.035)
+	var shot_time := maxf(0.0, float(actor.get_meta("anim_shot", 0.0)) - delta)
+	actor.set_meta("anim_shot", shot_time)
+	var shot_pose := 0.0
+	if shot_time > 0.0:
+		shot_pose = sin((shot_time / 0.22) * PI) * 0.18
+	var left_arm := actor.get_meta("anim_left_arm") as Node3D
+	var right_arm := actor.get_meta("anim_right_arm") as Node3D
+	var left_leg := actor.get_meta("anim_left_leg") as Node3D
+	var right_leg := actor.get_meta("anim_right_leg") as Node3D
+	if left_arm != null:
+		left_arm.rotation.x = -stride * 0.48 - shot_pose
+		left_arm.rotation.z = -0.05
+	if right_arm != null:
+		right_arm.rotation.x = -counter_stride * 0.48 - shot_pose
+		right_arm.rotation.z = 0.05
+	if left_leg != null:
+		left_leg.rotation.x = stride
+	if right_leg != null:
+		right_leg.rotation.x = counter_stride
+	# Pequeño movimiento de hombros y cabeza para evitar una postura rígida.
+	var torso := actor.get_node_or_null("AnimationSway") as Node3D
+	if torso == null:
+		torso = Node3D.new()
+		torso.name = "AnimationSway"
+		actor.add_child(torso)
 
 func _equip_weapon(kind: String) -> void:
 	weapon_kind = kind
@@ -1017,6 +1077,8 @@ func _shoot() -> void:
 	if camera == null or player == null or health <= 0 or fire_cooldown > 0.0:
 		return
 	fire_cooldown = weapon_fire_delay
+	if player != null:
+		player.set_meta("anim_shot", 0.22)
 	recoil_amount = minf(recoil_amount + deg_to_rad(1.8 if not aiming else 1.0), deg_to_rad(7.0))
 	if ammo <= 0:
 		status_label.text = "PULSA RECARGAR"
