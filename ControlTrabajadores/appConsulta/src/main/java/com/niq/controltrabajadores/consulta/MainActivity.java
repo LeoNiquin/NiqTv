@@ -80,11 +80,7 @@ public class MainActivity extends Activity {
     if (tts != null) { ttsReady = false; tts.stop(); tts.shutdown(); tts = null; }
     tts = new TextToSpeech(this, status -> {
       if (status == TextToSpeech.SUCCESS && tts != null) {
-        // Aplicar la voz predeterminada actualmente elegida en los ajustes de Android.
-        if (Build.VERSION.SDK_INT >= 21) {
-          android.speech.tts.Voice defaultVoice = tts.getDefaultVoice();
-          if (defaultVoice != null) tts.setVoice(defaultVoice);
-        }
+        // No fijar idioma ni voz: respetar la voz elegida en los ajustes del sistema Android.
         ttsReady = true;
         tts.setSpeechRate(1.0f);
         String queued = pendingSpeech;
