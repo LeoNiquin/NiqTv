@@ -73,6 +73,7 @@ public class MainActivity extends Activity {
   }
 
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==FILE_CHOOSER_REQUEST&&filePathCallback!=null){Uri[] results=WebChromeClient.FileChooserParams.parseResult(resultCode,data);filePathCallback.onReceiveValue(results);filePathCallback=null;}}
+  @Override protected void onResume(){super.onResume();if(supervisorVoice!=null)supervisorVoice.refresh();}
   @Override protected void onDestroy(){if(supervisorVoice!=null){supervisorVoice.stop();supervisorVoice.release();}if(webView!=null)webView.destroy();super.onDestroy();}
   @Override public void onBackPressed(){if(webView!=null&&webView.canGoBack())webView.goBack();else super.onBackPressed();}
 }
