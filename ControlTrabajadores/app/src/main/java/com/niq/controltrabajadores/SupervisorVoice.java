@@ -18,11 +18,7 @@ final class SupervisorVoice {
         // Usa el motor configurado en Android; normalmente es Speech Services by Google.
         tts = new TextToSpeech(this.context, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(new Locale("es", "PE"));
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED)
-                    result = tts.setLanguage(new Locale("es", "ES"));
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED)
-                    result = tts.setLanguage(new Locale("es", "MX"));
+                int result = tts.setLanguage(new Locale("es"));
                 ready = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED;
                 String queued = pendingText;
                 pendingText = null;
