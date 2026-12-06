@@ -6,6 +6,7 @@ on:
       - 'ControlTrabajadores/app/**'
       - 'ControlTrabajadores/appConsulta/**'
       - 'ControlTrabajadores/settings.gradle'
+      - 'ControlTrabajadores/build.gradle'
       - '.github/workflows/consulta-tareos.yml'
 jobs:
   build:
@@ -21,7 +22,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - name: Build both APKs
         run: gradle :app:assembleDebug :appConsulta:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
