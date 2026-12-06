@@ -6,8 +6,13 @@
         android:roundIcon="@drawable/ic_launcher"
         android:label="Control de trabajadores"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+        android:usesCleartextTraffic="false"
+        android:hardwareAccelerated="true">
+        <!-- Google sample App ID: test only. Replace with your AdMob App ID before production. -->
+        <meta-data
+            android:name="com.google.android.libraries.ads.mobile.sdk.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
+        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait" android:hardwareAccelerated="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
