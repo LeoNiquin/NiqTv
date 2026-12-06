@@ -23,6 +23,8 @@ import java.io.FileOutputStream;
 public class MainActivity extends Activity {
   private WebView web;
   private TextToSpeech tts;
+  private boolean ttsReady = false;
+  private String pendingSpeech = null;
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
     getWindow().setStatusBarColor(Color.rgb(18,18,18));
@@ -41,7 +43,8 @@ public class MainActivity extends Activity {
   }
   private class Bridge {
     @JavascriptInterface public void speak(String text) {
-      if (tts == null || text == null) return;
+      if (text == null || text.trim().isEmpty()) return;
+      if (tts == null || !ttsReady) { pendingSpeech = text; return; }
       if (Build.VERSION.SDK_INT >= 21) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "worker_readout");
       else tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
     }
@@ -74,10 +77,24 @@ public class MainActivity extends Activity {
   }
   @Override protected void onResume() {
     super.onResume();
-    if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
+    if (tts != null) { ttsReady = false; tts.stop(); tts.shutdown(); tts = null; }
     tts = new TextToSpeech(this, status -> {
       if (status == TextToSpeech.SUCCESS && tts != null) {
-        // No fijar idioma ni voz: conservar la voz predeterminada del motor Android.\n        tts.setSpeechRate(1.0f);
+        // Aplicar la voz predeterminada actualmente elegida en los ajustes de Android.
+        if (Build.VERSION.SDK_INT >= 21) {
+          android.speech.tts.Voice defaultVoice = tts.getDefaultVoice();
+          if (defaultVoice != null) tts.setVoice(defaultVoice);
+        }
+        ttsReady = true;
+        tts.setSpeechRate(1.0f);
+        String queued = pendingSpeech;
+        pendingSpeech = null;
+        if (queued != null) {
+          if (Build.VERSION.SDK_INT >= 21) tts.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "worker_readout");
+          else tts.speak(queued, TextToSpeech.QUEUE_FLUSH, null);
+        }
+      } else {
+        ttsReady = false;
       }
     });
   }
@@ -86,6 +103,7 @@ public class MainActivity extends Activity {
   }
   @Override protected void onDestroy() {
     if (web != null) web.destroy();
+    ttsReady = false;
     if (tts != null) { tts.stop(); tts.shutdown(); }
     super.onDestroy();
   }
