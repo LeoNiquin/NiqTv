@@ -28,14 +28,7 @@ public class MainActivity extends Activity {
     super.onCreate(state);
     getWindow().setStatusBarColor(Color.rgb(18,18,18));
     getWindow().setNavigationBarColor(Color.rgb(18,18,18));
-    tts = new TextToSpeech(this, status -> {
-      if (status == TextToSpeech.SUCCESS) {
-        // Usa la voz española predeterminada que el usuario seleccionó en Android.
-        // No forzar una voz masculina ni un nombre de voz específico.
-        tts.setLanguage(new Locale("es"));
-        tts.setSpeechRate(0.94f);
-      }
-    });
+    // El motor se inicia en onResume para recoger siempre los ajustes actuales de Android.
     web = new WebView(this);
     web.setBackgroundColor(Color.rgb(18,18,18));
     WebSettings s = web.getSettings();
@@ -79,6 +72,17 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> Toast.makeText(MainActivity.this, "Error al guardar: " + e.getMessage(), Toast.LENGTH_LONG).show());
       }
     }
+  }
+  @Override protected void onResume() {
+    super.onResume();
+    if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
+    tts = new TextToSpeech(this, status -> {
+      if (status == TextToSpeech.SUCCESS && tts != null) {
+        // Respeta la voz predeterminada elegida en los ajustes del teléfono.
+        tts.setLanguage(new Locale("es"));
+        tts.setSpeechRate(0.94f);
+      }
+    });
   }
   @Override public void onBackPressed() {
     if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
