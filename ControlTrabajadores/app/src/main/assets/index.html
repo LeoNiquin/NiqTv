@@ -169,7 +169,7 @@ function playUiSound(kind){try{const Ctx=window.AudioContext||window.webkitAudio
 const VOICE_KEY='ct_voice_enabled';
 function voiceEnabled(){return localStorage.getItem(VOICE_KEY)!=='false'}
 function updateVoiceButton(){const b=$('voiceToggle');if(!b)return;const on=voiceEnabled();b.textContent='Voz: '+(on?'ACTIVADA':'SILENCIADA');b.classList.toggle('on',on)}
-function say(message){if(!voiceEnabled())return;try{const phrase=String(message);if(window.Android&&typeof Android.speakText==='function'){Android.speakText(phrase);return}if('speechSynthesis'in window&&'SpeechSynthesisUtterance'in window){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(phrase);u.lang='es';u.rate=.88;u.pitch=1.0;window.speechSynthesis.speak(u)}}catch(e){}}
+function say(message){if(!voiceEnabled())return;try{const phrase=String(message);if(window.Android&&typeof Android.speakText==='function'){Android.speakText(phrase);return}if('speechSynthesis'in window&&'SpeechSynthesisUtterance'in window){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(phrase);u.rate=.88;u.pitch=1.0;window.speechSynthesis.speak(u)}}catch(e){}}
 function toggleVoice(){const on=!voiceEnabled();localStorage.setItem(VOICE_KEY,on?'true':'false');if(!on){try{if(window.Android&&Android.stopSpeech)Android.stopSpeech();if(window.speechSynthesis)window.speechSynthesis.cancel()}catch(e){}}updateVoiceButton();if(on)say('Asistente de voz activado. Listo para registrar tareas.')}
 function testVoice(){if(!voiceEnabled()){localStorage.setItem(VOICE_KEY,'true');updateVoiceButton()}say('Prueba de voz. Control de trabajadores. Registro de tareo, pagos y adelantos.')}
 
