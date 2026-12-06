@@ -16,7 +16,6 @@ import android.provider.MediaStore;
 import android.widget.Toast;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
-import java.util.Locale;
 import java.io.OutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -78,9 +77,7 @@ public class MainActivity extends Activity {
     if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
     tts = new TextToSpeech(this, status -> {
       if (status == TextToSpeech.SUCCESS && tts != null) {
-        // Respeta la voz predeterminada elegida en los ajustes del teléfono.
-        tts.setLanguage(new Locale("es"));
-        tts.setSpeechRate(0.94f);
+        // No fijar idioma ni voz: conservar la voz predeterminada del motor Android.\n        tts.setSpeechRate(1.0f);
       }
     });
   }
