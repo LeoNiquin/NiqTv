@@ -106,7 +106,7 @@ function speakWorker(text){
   if(window.Android&&typeof Android.speak==='function'){Android.speak(text);$('voiceStatus').textContent='Leyendo ficha en voz alta…';return}
   if('speechSynthesis'in window&&'SpeechSynthesisUtterance'in window){
    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-PE';u.rate=.94;u.pitch=.92;
-   const voices=window.speechSynthesis.getVoices();const spanish=voices.filter(v=>/^es(-|_)/i.test(v.lang));const male=spanish.find(v=>/male|mascul|jorge|pablo|miguel|diego|raul|enrique/i.test(v.name));if(male)u.voice=male;else if(spanish.length)u.voice=spanish[0];
+   const voices=window.speechSynthesis.getVoices();const spanish=voices.filter(v=>/^es(-|_)/i.test(v.lang));const preferred=spanish.find(v=>/es[-_]PE/i.test(v.lang))||spanish[0];if(preferred)u.voice=preferred;
    u.onstart=()=>$('voiceStatus').textContent='Leyendo ficha en voz alta…';u.onend=()=>$('voiceStatus').textContent='Lectura terminada.';u.onerror=()=>$('voiceStatus').textContent='No se pudo reproducir la voz en este dispositivo.';
    window.speechSynthesis.speak(u);return;
   }
