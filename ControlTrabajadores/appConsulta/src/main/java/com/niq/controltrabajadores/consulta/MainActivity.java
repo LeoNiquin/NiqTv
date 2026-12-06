@@ -30,17 +30,10 @@ public class MainActivity extends Activity {
     getWindow().setNavigationBarColor(Color.rgb(18,18,18));
     tts = new TextToSpeech(this, status -> {
       if (status == TextToSpeech.SUCCESS) {
-        tts.setLanguage(new Locale("es", "PE"));
+        // Usa la voz española predeterminada que el usuario seleccionó en Android.
+        // No forzar una voz masculina ni un nombre de voz específico.
+        tts.setLanguage(new Locale("es"));
         tts.setSpeechRate(0.94f);
-        if (Build.VERSION.SDK_INT >= 21 && tts.getVoices() != null) {
-          for (Voice voice : tts.getVoices()) {
-            String n = voice.getName().toLowerCase(Locale.ROOT);
-            if (voice.getLocale().getLanguage().equals("es") && (n.contains("male") || n.contains("mascul") || n.contains("jorge") || n.contains("pablo") || n.contains("miguel") || n.contains("diego") || n.contains("raul") || n.contains("enrique"))) {
-              tts.setVoice(voice);
-              break;
-            }
-          }
-        }
       }
     });
     web = new WebView(this);
