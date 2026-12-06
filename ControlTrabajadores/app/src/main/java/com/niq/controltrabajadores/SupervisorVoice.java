@@ -15,8 +15,14 @@ final class SupervisorVoice {
 
     SupervisorVoice(Context context) {
         this.context = context.getApplicationContext();
-        // Usa el motor configurado en Android; normalmente es Speech Services by Google.
-        tts = new TextToSpeech(this.context, status -> {
+    }
+
+    // Recrea el motor al regresar a la app para recoger los ajustes de voz de Android.
+    void refresh() {
+        stop();
+        if (tts != null) { tts.shutdown(); tts = null; }
+        ready = false;
+        tts = new TextToSpeech(context, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 int result = tts.setLanguage(new Locale("es"));
                 ready = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED;
