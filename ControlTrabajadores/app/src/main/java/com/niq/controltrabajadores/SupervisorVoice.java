@@ -23,7 +23,8 @@ final class SupervisorVoice {
         ready = false;
         tts = new TextToSpeech(context, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                // No fijar idioma ni voz: conservar la voz predeterminada del motor Android.\n                ready = true;
+                // No fijar idioma ni voz: conservar la voz predeterminada del motor Android.
+                ready = true;
                 String queued = pendingText;
                 pendingText = null;
                 if (ready && queued != null) speak(queued);
