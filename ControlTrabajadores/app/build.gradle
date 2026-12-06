@@ -5,13 +5,14 @@ android {
     compileSdk 36
     defaultConfig {
         applicationId 'com.niq.controltrabajadores.adminsync'
-        minSdk 23
+        minSdk 24
         targetSdk 36
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
     androidResources { noCompress 'onnx' }
 }
 
 dependencies {
+    implementation 'com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0'
 }
