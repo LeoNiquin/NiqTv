@@ -5,7 +5,6 @@ import android.speech.tts.TextToSpeech;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
-import java.util.Locale;
 
 final class SupervisorVoice {
     private final Context context;
@@ -24,8 +23,7 @@ final class SupervisorVoice {
         ready = false;
         tts = new TextToSpeech(context, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(new Locale("es"));
-                ready = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED;
+                // No fijar idioma ni voz: conservar la voz predeterminada del motor Android.\n                ready = true;
                 String queued = pendingText;
                 pendingText = null;
                 if (ready && queued != null) speak(queued);
