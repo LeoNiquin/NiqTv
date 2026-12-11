@@ -80,7 +80,7 @@ header{background:linear-gradient(145deg,#343a3e 0%,#202629 45%,#111517 100%);bo
 <header><div class="brand"><div class="logo">⛑</div><div><div class="eyebrow">PANEL DE ADMINISTRACIÓN</div><div class="title">CONTROL DE<br>TRABAJADORES</div><div class="sub">Tarear · Días trabajados · Pagos</div></div></div><div class="stats"><div class="stat"><b id="sWorkers">0</b><span>TRABAJADORES</span></div><div class="stat"><b id="sTasks">0</b><span>TAREAS</span></div><div class="stat"><b id="sDays">0</b><span>JORNADAS</span></div></div></header>
 <nav class="nav" id="nav"><button class="active" data-page="home"><span class="nav-icon">🏠</span>Inicio</button><button data-page="groups"><span class="nav-icon">🏢</span>Contratas</button><button data-page="workers"><span class="nav-icon">👷</span>Trabajadores</button><button data-page="tarear"><span class="nav-icon">🛠️</span>Tarear</button><button data-page="workdays"><span class="nav-icon">📅</span>Días trabajados</button><button data-page="money"><span class="nav-icon">💰</span>Pagos</button><button data-page="reports"><span class="nav-icon">📊</span>Reportes</button><button data-page="archives"><span class="nav-icon">🗄️</span>Historial</button></nav>
 <main>
-<section id="home" class="page"><div class="card" id="voiceSettings"><div class="row"><div><b>🔊 Asistente de voz</b><div class="muted">Voz masculina integrada · supervisor en español · sin internet</div></div><button class="smallbtn on" id="voiceToggle" onclick="toggleVoice()">Voz: ACTIVADA</button></div><div class="actions"><button class="btn secondary" onclick="testVoice()">▶ Probar voz</button></div>
+<section id="home" class="page"><div class="card" id="cloudSyncCard"><div class="row"><div><b>☁️ Sincronización en la nube</b><div class="muted" id="cloudSyncStatus">Inicia sesión para sincronizar y recuperar tus tareos.</div></div><span class="pill">SUPABASE</span></div><div class="actions"><button class="btn" onclick="openCloudSync()">Conectar cuenta</button><button class="btn secondary" onclick="restoreCloudTareo()">Recuperar de la nube</button><button class="btn secondary" onclick="publishCloudTareo()">Actualizar nube</button></div><div class="muted" style="margin-top:8px">Tus trabajadores, tareos y movimientos se guardan en tu cuenta. Usa el mismo usuario en tus dispositivos.</div></div><div class="card" id="voiceSettings"><div class="row"><div><b>🔊 Asistente de voz</b><div class="muted">Voz masculina integrada · supervisor en español · sin internet</div></div><button class="smallbtn on" id="voiceToggle" onclick="toggleVoice()">Voz: ACTIVADA</button></div><div class="actions"><button class="btn secondary" onclick="testVoice()">▶ Probar voz</button></div>
 <div class="muted" style="margin-top:8px">Puedes silenciar los mensajes cuando lo necesites. No habrá saludo automático al abrir.</div></div><div class="sectionhead"><h2><span class="section-icon">📋</span>Resumen general</h2><span class="pill" id="today"></span></div><div class="card"><div class="muted">PERSONAL REGISTRADO</div><div class="total" id="homeWorkers">0</div><div class="line"></div><div class="row"><span class="muted">Tareas acumuladas</span><b id="homeTasks">0</b></div></div><div class="card"><div class="row"><div><b>📁 Cierre mensual</b><div class="muted">Guarda todos los trabajadores y sus registros; luego inicia un tareo nuevo en cero.</div></div><button class="btn danger" onclick="closeTally()">Cerrar tareo completo</button></div></div><div class="sectionhead"><h2><span class="section-icon">⚡</span>Accesos rápidos</h2></div><div class="grid2"><button class="btn" onclick="go('workers')"><span class="quick-icon">👷</span>Trabajador</button><button class="btn secondary" onclick="go('tarear')"><span class="quick-icon">🛠️</span>Tarear</button><button class="btn secondary" onclick="go('workdays')"><span class="quick-icon">📅</span>Días trabajados</button><button class="btn secondary" onclick="go('money')"><span class="quick-icon">💵</span>Registrar pago</button></div></section>
 <section id="groups" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">🏢</span>Grupos / Contratas</h2><button class="btn" onclick="openForm('group')">＋ Nueva contrata</button></div><p class="muted">Crea una contrata y organiza dentro de ella a sus trabajadores. Al abrirla podrás pasar directamente a tarear su lista.</p><div id="groupList"></div></section>
 <section id="workers" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">👷</span>Trabajadores</h2><button class="btn" onclick="openForm('worker')">＋ Agregar</button></div><div id="workerList"></div></section>
@@ -88,12 +88,123 @@ header{background:linear-gradient(145deg,#343a3e 0%,#202629 45%,#111517 100%);bo
 <section id="tarear" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">🛠️</span>Tarear trabajadores</h2></div><div class="card"><div class="field"><label>Contrata / grupo</label><select id="workGroup" onchange="activeGroupId=this.value;renderWorkTaskButtons()"></select></div><div class="field"><label>Fecha de trabajo</label><input id="workDate" type="date"></div><div class="muted">Marca DÍA, DOBLA o MEDIA TAREA. MEDIA TAREA equivale a la mitad del jornal diario.</div><div class="actions"><button class="btn secondary" onclick="openWorkerForSelectedGroup()">＋ Agregar trabajador a esta contrata</button></div></div><div id="workTaskList"></div></section>
 <section id="workdays" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">📅</span>Días trabajados</h2></div><div class="card"><div class="field"><label>Selecciona cómo ver los días trabajados</label><div id="daysWorkerChoices" class="actions"></div></div><div class="field"><label>Desde</label><input type="date" id="daysFrom" onchange="renderWorkdays()"></div><div class="field"><label>Hasta</label><input type="date" id="daysTo" onchange="renderWorkdays()"></div><div class="muted">Los días sin registro quedan en blanco. DÍA cuenta como una tarea y DOBLA como una tarea adicional.</div></div><div id="daysSummary"></div></section><section id="money" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">💰</span>Pagos y adelantos</h2><button class="btn" onclick="openForm('money')">＋ Movimiento</button></div><div id="moneyList"></div></section>
 <section id="reports" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">📊</span>Reportes</h2></div><div class="card"><div class="field"><label>Contrata / grupo</label><select id="reportGroup" onchange="render()"></select></div><div class="field"><label>Trabajador</label><select id="reportWorker" onchange="renderReportSelection()"></select></div><div class="field"><label>Desde</label><input type="date" id="fromDate"></div><div class="field"><label>Hasta</label><input type="date" id="toDate"></div><div class="actions"><button class="btn" onclick="exportCSV()">📥 Exportar Excel ordenado (.xls)</button><button class="btn secondary" onclick="printPDF()">📄 Exportar planilla PDF</button><button class="btn secondary" onclick="saveBackup()">💾 Guardar respaldo</button><button class="btn secondary" onclick="$('backupFile').click()">📂 Importar respaldo</button><input id="backupFile" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)"></div><p class="muted">La planilla muestra trabajadores por filas y fechas por columnas. Selecciona “Todos” para la planilla general o un trabajador para la individual. Los respaldos JSON permiten recuperar toda la información.</p></div><div id="reportSummary"></div></section><section id="archives" class="page hidden"><div class="sectionhead"><h2><span class="section-icon">🗄️</span>Tareos cerrados</h2></div><div class="muted">Aquí se conservan los meses cerrados. Puedes revisar sus totales y guardar un respaldo sin alterar el tareo actual.</div><div id="archiveList"></div></section>
-</main><footer>CONTROL DE TRABAJADORES · Datos guardados en este dispositivo</footer>
+</main><footer>CONTROL DE TRABAJADORES · Sincronización privada en la nube</footer>
+<div id="cloudModal" class="hidden" style="position:fixed;inset:0;background:#000c;z-index:30;display:grid;place-items:center;padding:16px"><div class="card" style="width:100%;max-width:520px"><div class="row"><h3 style="margin:4px 0">Conectar Supabase</h3><button class="smallbtn" onclick="closeCloudSync()">Cerrar ✕</button></div><p class="muted">Inicia sesión con tu usuario y contraseña existentes o crea una cuenta. Cada cuenta mantiene sus propios datos.</p><div class="field"><label>Usuario</label><input id="cloudUser" autocomplete="username" placeholder="Tu usuario"></div><div class="field"><label>Contraseña</label><input id="cloudPass" type="password" autocomplete="current-password" placeholder="Tu contraseña"></div><div class="actions"><button class="btn" onclick="cloudSignIn()">Iniciar sesión</button><button class="btn secondary" onclick="cloudSignUp()">Crear cuenta</button></div><div id="cloudMsg" class="muted" style="margin-top:8px"></div></div></div>
 <div id="modal" class="hidden" style="position:fixed;inset:0;background:#000b;z-index:20;display:grid;place-items:end center;padding:12px"><div class="card" style="width:100%;max-width:600px;max-height:88vh;overflow:auto;margin:0"><div class="row"><h3 id="modalTitle" style="margin:4px 0">Nuevo registro</h3><button class="smallbtn" onclick="closeForm()">Cerrar ✕</button></div><div id="modalBody"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const CLOUD_URL="https://chsnjvcrcicqjgmwodhr.supabase.co";
+const CLOUD_KEY="sb_publishable_kBBWZu2k-73Q1LzBzDV19Q_klxNBwLS";
+const cloudClient=window.supabase?.createClient?window.supabase.createClient(CLOUD_URL,CLOUD_KEY):null;
+let cloudUserId='';
+function openCloudSync(){$('cloudModal').classList.remove('hidden')}
+function closeCloudSync(){$('cloudModal').classList.add('hidden')}
+function cloudEmail(){return ($('cloudUser').value.trim().toLowerCase().replace(/[^a-z0-9._-]/g,'')||'admin')+'@controltrabajadores.app'}
+function cloudMessage(t,bad=false){$('cloudMsg').textContent=t;$('cloudMsg').style.color=bad?'#ff8888':'#a5adb5'}
+function hasDbData(d){return !!(d&&(d.workers?.length||d.groups?.length||d.attendance?.length||d.tasks?.length||d.money?.length||d.archives?.length||d.workerClosures?.length))}
+function cloudPayload(){
+ const workers=db.workers.map(w=>({...w,group:groupName(w.groupId)}));
+ const attendance=periodAttendance().map(a=>({workerId:a.worker||a.workerId||'',date:a.date||'',type:a.shift||a.type||''}));
+ const groups=db.groups.map(g=>({id:g.id,name:g.name}));
+ return {workers,groups,attendance,fullData:JSON.parse(JSON.stringify(db)),publishedAt:new Date().toISOString()};
+}
+async function fetchCloudRecord(uid){
+ const {data,error}=await cloudClient.from('tareo_publicado_usuarios').select('payload,updated_at').eq('user_id',uid).maybeSingle();
+ if(error)throw error;
+ return data;
+}
+function applyCloudPayload(payload){
+ const source=payload?.fullData||null;
+ if(source){db=normalizeDb(JSON.stringify(source))}
+ else{
+  const workers=Array.isArray(payload?.workers)?payload.workers:[];
+  const groups=Array.isArray(payload?.groups)?payload.groups:[];
+  const attendance=(Array.isArray(payload?.attendance)?payload.attendance:[]).map(a=>({id:id(),worker:a.worker||a.workerId||'',date:a.date||'',shift:a.shift||a.type||'Día'}));
+  db=normalizeDb(JSON.stringify({workers,groups,attendance,tasks:[],money:[],archives:[],workerClosures:[]}));
+ }
+ const raw=JSON.stringify(db);
+ localStorage.setItem('ct_db',raw);
+ if(cloudUserId)localStorage.setItem('ct_db_user_'+cloudUserId,raw);
+ if(cloudUserId)localStorage.setItem('ct_db_owner',cloudUserId);
+ render();
+}
+async function connectCloudAccount(uid){
+ cloudUserId=uid;
+ loadLocalWorkspace(uid);
+ const localHasData=hasDbData(db);
+ const remote=await fetchCloudRecord(uid);
+ if(remote?.payload){
+  if(!localHasData){
+   applyCloudPayload(remote.payload);
+   $('cloudSyncStatus').textContent='Datos recuperados de la nube · '+new Date(remote.updated_at||Date.now()).toLocaleString('es-PE');
+  }else{
+   $('cloudSyncStatus').textContent='Cuenta conectada. Hay datos locales y respaldo en la nube; usa “Recuperar de la nube” si deseas restaurarlo.';
+  }
+ }else{
+  $('cloudSyncStatus').textContent='Cuenta conectada. Guardando tus datos en la nube…';
+  await publishCloudTareo();
+ }
+}
+async function cloudSignIn(){
+ try{
+  if(!cloudClient)throw new Error('No se pudo cargar el servicio de nube. Revisa tu conexión a internet.');
+  if($('cloudUser').value.trim().length<3)throw new Error('El usuario debe tener al menos 3 caracteres.');
+  const {data,error}=await cloudClient.auth.signInWithPassword({email:cloudEmail(),password:$('cloudPass').value});
+  if(error)throw error;
+  await connectCloudAccount(data.user.id);closeCloudSync();
+ }catch(e){cloudMessage(e.message||'No se pudo conectar.',true)}
+}
+async function cloudSignUp(){
+ try{
+  if(!cloudClient)throw new Error('No se pudo cargar el servicio de nube. Revisa tu conexión a internet.');
+  if($('cloudUser').value.trim().length<3)throw new Error('El usuario debe tener al menos 3 caracteres.');
+  if($('cloudPass').value.length<6)throw new Error('La contraseña debe tener al menos 6 caracteres.');
+  const {data,error}=await cloudClient.auth.signUp({email:cloudEmail(),password:$('cloudPass').value});
+  if(error)throw error;
+  if(!data.session){cloudMessage('Cuenta creada. Si Supabase solicita confirmar el correo, hazlo y luego inicia sesión.');return}
+  await connectCloudAccount(data.session.user.id);closeCloudSync();
+ }catch(e){cloudMessage(e.message||'No se pudo crear la cuenta.',true)}
+}
+async function restoreCloudTareo(){
+ try{
+  if(!cloudClient)throw new Error('No hay conexión con el servicio de nube.');
+  const {data:{session}}=await cloudClient.auth.getSession();
+  if(!session){openCloudSync();cloudMessage('Primero inicia sesión para recuperar tus datos.');return}
+  cloudUserId=session.user.id;
+  const remote=await fetchCloudRecord(session.user.id);
+  if(!remote?.payload){$('cloudSyncStatus').textContent='No hay un tareo publicado en esta cuenta.';return}
+  if(hasDbData(db)&&!confirm('Se reemplazarán los datos actuales de este dispositivo por el respaldo de la nube. ¿Deseas continuar?'))return;
+  applyCloudPayload(remote.payload);
+  $('cloudSyncStatus').textContent='Respaldo recuperado · '+new Date(remote.updated_at||Date.now()).toLocaleString('es-PE');
+  alert('Datos recuperados de la nube correctamente.');
+ }catch(e){$('cloudSyncStatus').textContent='No se pudo recuperar: '+(e.message||'revisa permisos de Supabase')}
+}
+async function publishCloudTareo(){
+ try{
+  if(!cloudClient){$('cloudSyncStatus').textContent='Servicio de nube no disponible. Los datos permanecen en el teléfono.';return}
+  const {data:{session}}=await cloudClient.auth.getSession();
+  if(!session){$('cloudSyncStatus').textContent='Sin conectar. Pulsa Conectar cuenta.';return}
+  cloudUserId=session.user.id;
+  const payload=cloudPayload();
+  const {error}=await cloudClient.from('tareo_publicado_usuarios').upsert({user_id:session.user.id,payload,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)throw error;
+  $('cloudSyncStatus').textContent='Sincronizado · '+new Date().toLocaleString('es-PE')+' · '+payload.workers.length+' trabajadores';
+ }catch(e){$('cloudSyncStatus').textContent='No se pudo sincronizar: '+(e.message||'revisa permisos y tabla de Supabase')}
+}
+let cloudSyncTimer;
+function scheduleCloudPublish(){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(publishCloudTareo,900)}
+if(cloudClient)cloudClient.auth.getSession().then(async({data,error})=>{
+ if(error)return;
+ if(data.session){try{await connectCloudAccount(data.session.user.id)}catch(e){$('cloudSyncStatus').textContent='Error al cargar la cuenta: '+e.message}}
+});
+window.addEventListener('online',publishCloudTareo);
+
 const $=id=>document.getElementById(id), today=(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})();
-let db=JSON.parse(localStorage.getItem('ct_db')||'{"workers":[],"groups":[],"attendance":[],"tasks":[],"money":[],"archives":[]}');db.archives=Array.isArray(db.archives)?db.archives:[];db.groups=Array.isArray(db.groups)?db.groups:[];db.workers=Array.isArray(db.workers)?db.workers:[];db.workerClosures=Array.isArray(db.workerClosures)?db.workerClosures:[];let activeGroupId='';
-function save(){localStorage.setItem('ct_db',JSON.stringify(db));render()}
+const EMPTY_DB='{"workers":[],"groups":[],"attendance":[],"tasks":[],"money":[],"archives":[],"workerClosures":[]}';
+function normalizeDb(raw){const d=JSON.parse(raw||EMPTY_DB);for(const k of ['workers','groups','attendance','tasks','money','archives','workerClosures'])if(!Array.isArray(d[k]))d[k]=[];return d}
+let db=normalizeDb(localStorage.getItem('ct_db')),activeGroupId='';
+function loadLocalWorkspace(uid){if(!uid)return;const key='ct_db_user_'+uid;let raw=localStorage.getItem(key);if(!raw){const legacy=localStorage.getItem('ct_db'),owner=localStorage.getItem('ct_db_owner');raw=legacy&&!owner?legacy:EMPTY_DB;localStorage.setItem(key,raw)}cloudUserId=uid;db=normalizeDb(raw);localStorage.setItem('ct_db_owner',uid);localStorage.setItem('ct_db',JSON.stringify(db));render()}
+function save(){const raw=JSON.stringify(db);localStorage.setItem('ct_db',raw);if(cloudUserId)localStorage.setItem('ct_db_user_'+cloudUserId,raw);render();scheduleCloudPublish()}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n){return 'S/ '+Number(n||0).toFixed(2)}
 function workerName(id){return db.workers.find(w=>w.id===id)?.name||'Trabajador eliminado'}
